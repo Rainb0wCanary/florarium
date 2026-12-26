@@ -111,6 +111,9 @@ export interface DragVisualState {
   cellKey?: CellKey;
   pocketIndex?: number;
   item: ItemInstance;
+  initX: number;
+  initY: number;
+  pointerType: string;
 }
 
 interface GameBoardProps {
@@ -389,6 +392,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
           background: 'var(--tray-bg)',
           borderColor: 'var(--tray-border)',
           boxShadow: 'var(--surface-shadow)',
+          contain: 'layout style',
           transition: 'width 260ms ease, height 260ms ease',
         }}
       >
@@ -537,10 +541,10 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                         : undefined,
                   }}
                 >
-                  {/* Matching pair soft breathing halo */}
+                  {/* Matching pair soft breathing halo (opacity-only GPU animation) */}
                   {isMatch && (
                     <div
-                      className="absolute inset-0 rounded-[14px] animate-gentle-pulse pointer-events-none"
+                      className="absolute inset-0 rounded-[14px] animate-match-halo pointer-events-none"
                       style={{
                         background:
                           'radial-gradient(circle, rgba(255,230,153,0.34) 0%, transparent 72%)',
@@ -548,13 +552,13 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                     />
                   )}
 
-                  {/* Generator (pure CSS animations) */}
+                  {/* Generator (static at rest to prevent SVG sub-pixel jitter; wobbles on full board) */}
                   {generator && (
                     <div
                       data-generator-id={generator.id}
                       onPointerDown={(e) => onGeneratorPointerDown(e, generator.id, cellKey)}
                       className={`relative w-[84%] h-[84%] flex items-center justify-center cursor-pointer ${
-                        isWobbling ? 'animate-gen-wobble' : 'animate-gen-breathe'
+                        isWobbling ? 'animate-gen-wobble' : ''
                       }`}
                       style={{
                         touchAction: 'none',

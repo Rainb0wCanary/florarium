@@ -157,6 +157,7 @@ export function App() {
   const [dragVisual, setDragVisual] = useState<DragVisualState | null>(null);
   const dragRef = useRef<InternalDragRef | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
+  const moveRafRef = useRef<number | null>(null);
   const suppressClickUntilRef = useRef(0);
 
   // Generator tap vs long-press relocation tracker
@@ -198,6 +199,36 @@ export function App() {
   }, [dragVisual]);
 
   useEffect(() => {
+    const flushMoveFrame = () => {
+      moveRafRef.current = null;
+      const d = dragRef.current;
+      if (!d || !d.isDragging) return;
+
+      const liftY = d.pointerType === 'touch' ? TOUCH_LIFT_Y : 0;
+      const hitX = d.currentX;
+      const hitY = d.currentY - liftY;
+      positionGhost(d.currentX, d.currentY, d.pointerType);
+
+      const { el, cellKey, dropZone } = d.rects
+        ? hitTestSnapshot(d.rects, hitX, hitY)
+        : { el: null, cellKey: null, dropZone: null };
+
+      // Flip data-drag-hover directly on the DOM — zero React re-renders during drag!
+      const nextHoverEl =
+        el && !(d.sourceKind === 'board' && cellKey === d.cellKey) ? el : null;
+      if (nextHoverEl !== d.hoveredEl) {
+        if (d.hoveredEl) {
+          d.hoveredEl.removeAttribute('data-drag-hover');
+        }
+        if (nextHoverEl) {
+          nextHoverEl.setAttribute('data-drag-hover', 'true');
+        }
+        d.hoveredEl = nextHoverEl;
+        d.hoveredCellKey = cellKey;
+        d.hoveredDropZone = dropZone;
+      }
+    };
+
     const onPointerMove = (e: PointerEvent) => {
       // Check generator movement threshold
       const gp = genPressRef.current;
@@ -224,37 +255,21 @@ export function App() {
         if (dist < DRAG_THRESHOLD_PX) return;
         d.isDragging = true;
         d.rects = captureDropRects();
-        // Trigger React state ONCE at drag start to dim origin and glow matching pairs
+        // Trigger React state ONCE at drag start with exact start coordinates
         setDragVisual({
           sourceKind: d.sourceKind,
           cellKey: d.cellKey,
           pocketIndex: d.pocketIndex,
           item: d.item,
+          initX: e.clientX,
+          initY: e.clientY,
+          pointerType: d.pointerType,
         });
       }
 
-      const liftY = d.pointerType === 'touch' ? TOUCH_LIFT_Y : 0;
-      const hitX = e.clientX;
-      const hitY = e.clientY - liftY;
-      positionGhost(e.clientX, e.clientY, d.pointerType);
-
-      const { el, cellKey, dropZone } = d.rects
-        ? hitTestSnapshot(d.rects, hitX, hitY)
-        : { el: null, cellKey: null, dropZone: null };
-
-      // Flip data-drag-hover directly on the DOM — zero React re-renders during drag!
-      const nextHoverEl =
-        el && !(d.sourceKind === 'board' && cellKey === d.cellKey) ? el : null;
-      if (nextHoverEl !== d.hoveredEl) {
-        if (d.hoveredEl) {
-          d.hoveredEl.removeAttribute('data-drag-hover');
-        }
-        if (nextHoverEl) {
-          nextHoverEl.setAttribute('data-drag-hover', 'true');
-        }
-        d.hoveredEl = nextHoverEl;
-        d.hoveredCellKey = cellKey;
-        d.hoveredDropZone = dropZone;
+      // Sync ghost transform & hover target to display refresh rate via rAF
+      if (moveRafRef.current === null) {
+        moveRafRef.current = window.requestAnimationFrame(flushMoveFrame);
       }
     };
 
@@ -283,6 +298,10 @@ export function App() {
       // Item drag/swipe release
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;
+      if (moveRafRef.current !== null) {
+        window.cancelAnimationFrame(moveRafRef.current);
+        moveRafRef.current = null;
+      }
       if (d.hoveredEl) {
         d.hoveredEl.removeAttribute('data-drag-hover');
         d.hoveredEl = null;
@@ -357,6 +376,10 @@ export function App() {
     window.addEventListener('pointercancel', onPointerCancel);
 
     return () => {
+      if (moveRafRef.current !== null) {
+        window.cancelAnimationFrame(moveRafRef.current);
+        moveRafRef.current = null;
+      }
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
@@ -471,12 +494,15 @@ export function App() {
 
       <BottomNav />
 
-      {/* Zero-rerender drag ghost positioned via translate3d (no drop-shadow filter) */}
+      {/* Zero-rerender drag ghost positioned via translate3d at exact pointer coordinate from frame 1 */}
       {dragVisual && (
         <div
           ref={ghostRef}
           className="fixed top-0 left-0 z-[60] pointer-events-none w-[62px] h-[62px] flex items-center justify-center"
-          style={{ willChange: 'transform' }}
+          style={{
+            willChange: 'transform',
+            transform: `translate3d(${dragVisual.initX - 31}px, ${dragVisual.initY - (dragVisual.pointerType === 'touch' ? TOUCH_LIFT_Y : 0) - 31}px, 0) scale(1.12)`,
+          }}
         >
           <ItemArtwork branchId={dragVisual.item.branchId} tier={dragVisual.item.tier} />
         </div>
