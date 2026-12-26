@@ -1,0 +1,325 @@
+import {
+  DEFAULT_RECORD_TARGET,
+  INITIAL_COINS,
+  INITIAL_DIAMONDS,
+  INITIAL_GRID_CELLS,
+  INITIAL_POCKET_SLOTS,
+  SAVE_VERSION,
+} from '../config/balance';
+import type { GameState } from '../types/game';
+
+export function createInitialState(): GameState {
+  return {
+    saveVersion: SAVE_VERSION,
+    unlockedCells: [...INITIAL_GRID_CELLS],
+    items: {},
+    generators: [],
+    pendingGeneratorBranchId: 'sakura',
+    pockets: Array.from({ length: INITIAL_POCKET_SLOTS }, () => ({
+      unlocked: false,
+      item: null,
+    })),
+    coins: INITIAL_COINS,
+    diamonds: INITIAL_DIAMONDS,
+    currentRecordScore: 0,
+    bestRecordScore: 0,
+    previousRecordTarget: DEFAULT_RECORD_TARGET,
+    comboCount: 0,
+    lastMergeAt: 0,
+    discoveredItems: {},
+    highestTierByBranch: {},
+    unlockedBranchIndices: [0],
+    claimedAchievements: {},
+    stats: {
+      totalMerges: 0,
+      maxCombo: 0,
+      uniqueDiscoveredCount: 0,
+      purchasedCellsCount: 0,
+      totalDeletions: 0,
+    },
+    cosmetics: {
+      activeThemeId: 'morning_peony',
+      activeFrameId: 'porcelain',
+      activeSparkleId: 'petals',
+      unlockedThemes: ['morning_peony'],
+      unlockedFrames: ['porcelain'],
+      unlockedSparkles: ['petals'],
+    },
+    soundEnabled: true,
+    nextIdCounter: 1,
+  };
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function normalizeBranchId(branchId: string): string {
+  if (branchId === 'flora_7') return 'ocean';
+  if (branchId === 'flora_8') return 'forest';
+  return branchId;
+}
+
+function extractItemNumericId(id: string): number {
+  const match = /^it_(\d+)$/.exec(id);
+  if (!match) return 0;
+  const n = Number.parseInt(match[1], 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+export function migrateSaveData(raw: unknown): GameState | null {
+  if (!isPlainObject(raw)) return null;
+  const base = createInitialState();
+
+  // Validate core required fields
+  if (!Array.isArray(raw.unlockedCells) || raw.unlockedCells.length < 1) {
+    return null;
+  }
+
+  const unlockedCells = Array.from(
+    new Set(
+      raw.unlockedCells.filter(
+        (k): k is `${number},${number}` =>
+          typeof k === 'string' && /^-?\d+,-?\d+$/.test(k),
+      ),
+    ),
+  );
+  if (unlockedCells.length === 0) return null;
+  const unlockedSet = new Set<string>(unlockedCells);
+
+  const num = (val: unknown, fallback: number): number =>
+    typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : fallback;
+
+  const rawStats = isPlainObject(raw.stats) ? raw.stats : {};
+  const rawCosmetics = isPlainObject(raw.cosmetics) ? raw.cosmetics : {};
+  const discoveredItems: Record<string, boolean> = {};
+  if (isPlainObject(raw.discoveredItems)) {
+    for (const [k, v] of Object.entries(raw.discoveredItems)) {
+      if (!v) continue;
+      const colonIdx = k.indexOf(':');
+      if (colonIdx > 0) {
+        const bId = normalizeBranchId(k.slice(0, colonIdx));
+        discoveredItems[`${bId}${k.slice(colonIdx)}`] = true;
+      } else {
+        discoveredItems[k] = true;
+      }
+    }
+  }
+
+  const highestTierByBranch: Record<string, number> = {};
+  if (isPlainObject(raw.highestTierByBranch)) {
+    for (const [k, v] of Object.entries(raw.highestTierByBranch)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        const bId = normalizeBranchId(k);
+        highestTierByBranch[bId] = Math.max(highestTierByBranch[bId] ?? 0, v);
+      }
+    }
+  }
+
+  const claimedAchievements = isPlainObject(raw.claimedAchievements)
+    ? (Object.fromEntries(
+        Object.entries(raw.claimedAchievements).filter(([, v]) => Boolean(v)),
+      ) as Record<string, boolean>)
+    : {};
+
+  const generators = Array.isArray(raw.generators)
+    ? raw.generators
+        .filter(
+          (g) =>
+            isPlainObject(g) &&
+            typeof g.id === 'string' &&
+            typeof g.branchId === 'string' &&
+            typeof g.cellKey === 'string' &&
+            /^-?\d+,-?\d+$/.test(g.cellKey),
+        )
+        .map((g) => {
+          const branchId = normalizeBranchId(g.branchId as string);
+          return {
+            id: branchId !== g.branchId ? `gen_${branchId}` : (g.id as string),
+            branchId,
+            cellKey: g.cellKey as `${number},${number}`,
+            critLevel: num(g.critLevel, 0),
+            minTierLevel: num(g.minTierLevel, 0),
+          };
+        })
+    : [];
+  const generatorCells = new Set<string>(generators.map((g) => g.cellKey));
+
+  let maxExistingId = 0;
+  const items: GameState['items'] = {};
+  if (isPlainObject(raw.items)) {
+    for (const [k, v] of Object.entries(raw.items)) {
+      if (
+        /^-?\d+,-?\d+$/.test(k) &&
+        unlockedSet.has(k) &&
+        !generatorCells.has(k) &&
+        isPlainObject(v) &&
+        typeof v.id === 'string' &&
+        typeof v.branchId === 'string' &&
+        typeof v.tier === 'number' &&
+        Number.isFinite(v.tier) &&
+        v.tier >= 1
+      ) {
+        const branchId = normalizeBranchId(v.branchId);
+        items[k as `${number},${number}`] = {
+          id: v.id,
+          branchId,
+          tier: Math.max(1, Math.floor(v.tier)),
+          ...(typeof v.createdAt === 'number' ? { createdAt: v.createdAt } : {}),
+        };
+        maxExistingId = Math.max(maxExistingId, extractItemNumericId(v.id));
+      }
+    }
+  }
+
+  const pockets: GameState['pockets'] =
+    Array.isArray(raw.pockets) && raw.pockets.length > 0
+      ? raw.pockets.slice(0, INITIAL_POCKET_SLOTS).map((p) => {
+          if (!isPlainObject(p)) return { unlocked: false, item: null };
+          const it =
+            isPlainObject(p.item) &&
+            typeof p.item.id === 'string' &&
+            typeof p.item.branchId === 'string' &&
+            typeof p.item.tier === 'number' &&
+            Number.isFinite(p.item.tier)
+              ? {
+                  id: p.item.id,
+                  branchId: normalizeBranchId(p.item.branchId),
+                  tier: Math.max(1, Math.floor(p.item.tier)),
+                }
+              : null;
+          if (it) {
+            maxExistingId = Math.max(maxExistingId, extractItemNumericId(it.id));
+          }
+          return { unlocked: Boolean(p.unlocked), item: it };
+        })
+      : base.pockets;
+
+  while (pockets.length < INITIAL_POCKET_SLOTS) {
+    pockets.push({ unlocked: false, item: null });
+  }
+
+  const unlockedBranchIndices = Array.isArray(raw.unlockedBranchIndices)
+    ? Array.from(
+        new Set(
+          raw.unlockedBranchIndices.filter(
+            (idx): idx is number =>
+              typeof idx === 'number' && Number.isInteger(idx) && idx >= 0,
+          ),
+        ),
+      ).sort((a, b) => a - b)
+    : [0];
+  if (!unlockedBranchIndices.includes(0)) unlockedBranchIndices.unshift(0);
+
+  const unlockedThemes = Array.isArray(rawCosmetics.unlockedThemes)
+    ? Array.from(new Set(['morning_peony', ...rawCosmetics.unlockedThemes]))
+    : base.cosmetics.unlockedThemes;
+  const unlockedFrames = Array.isArray(rawCosmetics.unlockedFrames)
+    ? Array.from(new Set(['porcelain', ...rawCosmetics.unlockedFrames]))
+    : base.cosmetics.unlockedFrames;
+  const unlockedSparkles = Array.isArray(rawCosmetics.unlockedSparkles)
+    ? Array.from(new Set(['petals', ...rawCosmetics.unlockedSparkles]))
+    : base.cosmetics.unlockedSparkles;
+
+  return {
+    saveVersion: SAVE_VERSION,
+    unlockedCells,
+    items,
+    generators,
+    pendingGeneratorBranchId:
+      typeof raw.pendingGeneratorBranchId === 'string'
+        ? normalizeBranchId(raw.pendingGeneratorBranchId)
+        : null,
+    pockets,
+    coins: num(raw.coins, base.coins),
+    diamonds: num(raw.diamonds, base.diamonds),
+    currentRecordScore: num(raw.currentRecordScore, 0),
+    bestRecordScore: Math.max(
+      num(raw.bestRecordScore, 0),
+      num(raw.currentRecordScore, 0),
+    ),
+    previousRecordTarget: Math.max(
+      DEFAULT_RECORD_TARGET,
+      num(raw.previousRecordTarget, DEFAULT_RECORD_TARGET),
+    ),
+    comboCount: num(raw.comboCount, 0),
+    lastMergeAt: num(raw.lastMergeAt, 0),
+    discoveredItems,
+    highestTierByBranch,
+    unlockedBranchIndices,
+    claimedAchievements,
+    stats: {
+      totalMerges: num(rawStats.totalMerges, 0),
+      maxCombo: num(rawStats.maxCombo, 0),
+      uniqueDiscoveredCount: Object.keys(discoveredItems).length,
+      purchasedCellsCount: num(rawStats.purchasedCellsCount, 0),
+      totalDeletions: num(rawStats.totalDeletions, 0),
+    },
+    cosmetics: {
+      activeThemeId: (typeof rawCosmetics.activeThemeId === 'string' &&
+      unlockedThemes.includes(rawCosmetics.activeThemeId)
+        ? rawCosmetics.activeThemeId
+        : 'morning_peony') as GameState['cosmetics']['activeThemeId'],
+      activeFrameId: (typeof rawCosmetics.activeFrameId === 'string' &&
+      unlockedFrames.includes(rawCosmetics.activeFrameId)
+        ? rawCosmetics.activeFrameId
+        : 'porcelain') as GameState['cosmetics']['activeFrameId'],
+      activeSparkleId: (typeof rawCosmetics.activeSparkleId === 'string' &&
+      unlockedSparkles.includes(rawCosmetics.activeSparkleId)
+        ? rawCosmetics.activeSparkleId
+        : 'petals') as GameState['cosmetics']['activeSparkleId'],
+      unlockedThemes: unlockedThemes as GameState['cosmetics']['unlockedThemes'],
+      unlockedFrames: unlockedFrames as GameState['cosmetics']['unlockedFrames'],
+      unlockedSparkles: unlockedSparkles as GameState['cosmetics']['unlockedSparkles'],
+    },
+    soundEnabled:
+      typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : true,
+    nextIdCounter: Math.max(1, num(raw.nextIdCounter, 1), maxExistingId + 1),
+  };
+}
+
+function utf8ToBase64(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToUtf8(b64: string): string {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+export function exportSaveString(state: GameState): string {
+  const json = JSON.stringify({ ...state, saveVersion: SAVE_VERSION });
+  return `FLORA1:${utf8ToBase64(json)}`;
+}
+
+export function importSaveString(
+  encoded: string,
+): { ok: true; state: GameState } | { ok: false; reason: string } {
+  const trimmed = encoded.trim();
+  if (!trimmed) {
+    return { ok: false, reason: 'EMPTY_CODE' };
+  }
+  try {
+    const payload = trimmed.startsWith('FLORA1:')
+      ? trimmed.slice('FLORA1:'.length)
+      : trimmed;
+    const json = payload.startsWith('{') ? payload : base64ToUtf8(payload);
+    const parsed: unknown = JSON.parse(json);
+    const migrated = migrateSaveData(parsed);
+    if (!migrated) {
+      return { ok: false, reason: 'INVALID_SCHEMA' };
+    }
+    return { ok: true, state: migrated };
+  } catch {
+    return { ok: false, reason: 'INVALID_FORMAT' };
+  }
+}

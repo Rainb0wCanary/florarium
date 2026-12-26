@@ -1,0 +1,105 @@
+import { ACHIEVEMENTS } from '../config/achievements';
+import type {
+  AchievementCategory,
+  AchievementDefinition,
+  EngineResult,
+  GameState,
+} from '../types/game';
+
+export function getAchievementCurrentValue(
+  state: GameState,
+  category: AchievementCategory,
+): number {
+  switch (category) {
+    case 'discoverer':
+      return Object.keys(state.discoveredItems).length;
+    case 'collector':
+      return state.unlockedBranchIndices.length;
+    case 'architect':
+      return state.unlockedCells.length;
+    case 'pure_play':
+      return Math.max(state.currentRecordScore, state.bestRecordScore);
+    case 'merge_master':
+      return state.stats.totalMerges;
+    case 'rhythm':
+      return state.stats.maxCombo;
+  }
+}
+
+export function isAchievementCompleted(
+  state: GameState,
+  def: AchievementDefinition,
+): boolean {
+  return getAchievementCurrentValue(state, def.category) >= def.target;
+}
+
+export function getNewlyCompletedAchievements(
+  prevState: GameState,
+  nextState: GameState,
+): AchievementDefinition[] {
+  return ACHIEVEMENTS.filter(
+    (def) =>
+      !nextState.claimedAchievements[def.id] &&
+      !isAchievementCompleted(prevState, def) &&
+      isAchievementCompleted(nextState, def),
+  );
+}
+
+export function getClaimableAchievementCount(state: GameState): number {
+  return ACHIEVEMENTS.filter(
+    (def) => !state.claimedAchievements[def.id] && isAchievementCompleted(state, def),
+  ).length;
+}
+
+export interface ClaimAchievementEvent {
+  achievement: AchievementDefinition;
+}
+
+export function claimAchievementReward(
+  state: GameState,
+  achievementId: string,
+): EngineResult<ClaimAchievementEvent> {
+  const def = ACHIEVEMENTS.find((a) => a.id === achievementId);
+  if (!def) {
+    return { ok: false, reason: 'NOT_FOUND', state };
+  }
+  if (state.claimedAchievements[achievementId]) {
+    return { ok: false, reason: 'ALREADY_CLAIMED', state };
+  }
+  if (!isAchievementCompleted(state, def)) {
+    return { ok: false, reason: 'NOT_COMPLETED', state };
+  }
+
+  const unlockedThemes = [...state.cosmetics.unlockedThemes];
+  const unlockedFrames = [...state.cosmetics.unlockedFrames];
+  const unlockedSparkles = [...state.cosmetics.unlockedSparkles];
+
+  if (def.reward.themeId && !unlockedThemes.includes(def.reward.themeId)) {
+    unlockedThemes.push(def.reward.themeId);
+  }
+  if (def.reward.frameId && !unlockedFrames.includes(def.reward.frameId)) {
+    unlockedFrames.push(def.reward.frameId);
+  }
+  if (def.reward.sparkleId && !unlockedSparkles.includes(def.reward.sparkleId)) {
+    unlockedSparkles.push(def.reward.sparkleId);
+  }
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      diamonds: state.diamonds + def.reward.diamonds,
+      claimedAchievements: {
+        ...state.claimedAchievements,
+        [achievementId]: true,
+      },
+      cosmetics: {
+        ...state.cosmetics,
+        unlockedThemes,
+        unlockedFrames,
+        unlockedSparkles,
+      },
+    },
+    event: { achievement: def },
+  };
+}

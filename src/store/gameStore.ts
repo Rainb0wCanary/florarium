@@ -1,0 +1,969 @@
+import { create } from 'zustand';
+import { soundEngine } from '../audio/soundEngine';
+import { STORAGE_KEY } from '../config/balance';
+import { getBranchDefinition, getItemDisplayName } from '../config/branches';
+import { SPARKLE_STYLES, getThemeDefinition } from '../config/themes';
+import {
+  activateGenerator,
+  buyGenerator,
+  claimAchievementReward,
+  createInitialState,
+  deleteBoardItem,
+  deletePocketItem,
+  executeBoardInteraction,
+  executeDirectionalSwipe,
+  exportSaveString,
+  getNewlyCompletedAchievements,
+  importSaveString,
+  migrateSaveData,
+  moveBoardItemToPocket,
+  moveGenerator,
+  movePocketItemToBoard,
+  placePendingGenerator,
+  selectOrBuyFrame,
+  selectOrBuySparkle,
+  selectOrBuyTheme,
+  unlockCellForDiamonds,
+  unlockPocketSlot,
+  upgradeGeneratorCrit,
+  upgradeGeneratorMinTier,
+} from '../engine';
+import {
+  chooseNewerState,
+  generateProfileKey,
+  isCloudConfigured,
+  isValidProfileKey,
+  normalizeProfileKey,
+  pullSaveFromCloud,
+  pushSaveToCloud,
+} from '../storage/cloudSync';
+import {
+  loadGameBackupFromIdb,
+  loadSyncMetaFromIdb,
+  loadSyncMetaSync,
+  persistGameBackupToIdb,
+  persistSyncMeta,
+  type SyncMeta,
+} from '../storage/localDb';
+import type {
+  AchievementDefinition,
+  CellKey,
+  DeleteTarget,
+  EngineDirection,
+  FrameStyleId,
+  GameState,
+  SparkleStyleId,
+  ThemeId,
+} from '../types/game';
+
+export type SyncStatus =
+  | 'disabled'
+  | 'idle'
+  | 'syncing'
+  | 'synced'
+  | 'offline'
+  | 'error';
+
+export type ModalType =
+  | 'shop'
+  | 'collection'
+  | 'achievements'
+  | 'themes'
+  | 'settings'
+  | null;
+
+export interface ToastMessage {
+  id: string;
+  text: string;
+  tone?: 'info' | 'success' | 'gold' | 'danger';
+  actionModal?: ModalType;
+}
+
+export interface FloatingEffect {
+  id: string;
+  cellKey: CellKey;
+  coins?: number;
+  diamonds?: number;
+  combo?: number;
+  isCrit?: boolean;
+  isNewBest?: boolean;
+  sparkleColors?: string[];
+  kind: 'merge' | 'crit' | 'unlock';
+}
+
+export interface GameStore {
+  game: GameState;
+  activeModal: ModalType;
+  selectedCellKey: CellKey | null;
+  selectedPocketIndex: number | null;
+  movingGeneratorId: string | null;
+  pendingUnlockCellKey: CellKey | null;
+  confirmDeleteTarget: DeleteTarget | null;
+  wobblingGeneratorId: string | null;
+  spawnWaveDelays: Record<string, number>;
+  floatingEffects: FloatingEffect[];
+  toasts: ToastMessage[];
+  lastMergePopCell: CellKey | null;
+
+  // Cloud sync state
+  cloudConfigured: boolean;
+  profileKey: string;
+  syncStatus: SyncStatus;
+  lastSyncedAt: number;
+  syncError: string | null;
+
+  // UI controls
+  setActiveModal: (modal: ModalType) => void;
+  setSelectedCellKey: (key: CellKey | null) => void;
+  setSelectedPocketIndex: (idx: number | null) => void;
+  setMovingGeneratorId: (id: string | null) => void;
+  setPendingUnlockCellKey: (key: CellKey | null) => void;
+  requestDelete: (target: DeleteTarget) => void;
+  cancelDelete: () => void;
+  dismissToast: (id: string) => void;
+  pushToast: (
+    text: string,
+    tone?: ToastMessage['tone'],
+    actionModal?: ModalType,
+  ) => void;
+  toggleSound: () => void;
+
+  // Game actions
+  placeGeneratorAt: (cellKey: CellKey) => void;
+  relocateGeneratorTo: (generatorId: string, cellKey: CellKey) => void;
+  tapGenerator: (generatorId: string) => void;
+  interactBoard: (fromKey: CellKey, toKey: CellKey) => boolean;
+  swipeBoard: (fromKey: CellKey, dir: EngineDirection) => boolean;
+  buyCell: (cellKey: CellKey) => boolean;
+  confirmDelete: () => void;
+  buyNewGenerator: (branchIndex: number) => boolean;
+  upgradeCrit: (generatorId: string) => void;
+  upgradeMinTier: (generatorId: string) => void;
+  unlockPocket: (slotIndex: number) => void;
+  storeItemInPocket: (cellKey: CellKey, slotIndex: number) => boolean;
+  movePocketToBoard: (slotIndex: number, targetCellKey: CellKey) => boolean;
+  claimAchievement: (achievementId: string) => void;
+  chooseTheme: (themeId: ThemeId) => void;
+  chooseFrame: (frameId: FrameStyleId) => void;
+  chooseSparkle: (sparkleId: SparkleStyleId) => void;
+  getExportCode: () => string;
+  applyImportCode: (code: string) => { ok: boolean; error?: string };
+  initCloudSync: () => Promise<void>;
+  syncNow: () => Promise<void>;
+  connectProfileKey: (rawKey: string) => Promise<{ ok: boolean; error?: string }>;
+  resetAllProgress: () => void;
+}
+
+function getOrCreateInitialMeta(): SyncMeta {
+  const existing = loadSyncMetaSync();
+  if (existing && isValidProfileKey(existing.profileKey)) {
+    return existing;
+  }
+  const fresh: SyncMeta = {
+    profileKey: generateProfileKey(),
+    localUpdatedAt: Date.now(),
+    lastSyncedAt: 0,
+  };
+  persistSyncMeta(fresh);
+  return fresh;
+}
+
+function hasLocalStorageSave(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return Boolean(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+function loadSavedState(): GameState {
+  if (typeof window === 'undefined') return createInitialState();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialState();
+    const parsed: unknown = JSON.parse(raw);
+    return migrateSaveData(parsed) ?? createInitialState();
+  } catch {
+    return createInitialState();
+  }
+}
+
+function persistState(state: GameState, updatedAt = Date.now()): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Storage quota or private mode fallback
+  }
+  persistGameBackupToIdb(state);
+  const currentMeta = getOrCreateInitialMeta();
+  persistSyncMeta({
+    ...currentMeta,
+    localUpdatedAt: updatedAt,
+  });
+}
+
+export function applyThemeToDocument(themeId: ThemeId): void {
+  if (typeof document === 'undefined') return;
+  const theme = getThemeDefinition(themeId);
+  const root = document.documentElement;
+  for (const [k, v] of Object.entries(theme.vars)) {
+    root.style.setProperty(k, v);
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', theme.themeColor);
+  }
+}
+
+let fxCounter = 1;
+const nextFxId = (prefix: string) => `${prefix}_${fxCounter++}`;
+
+const initialHadLocalSave = hasLocalStorageSave();
+const initialGame = loadSavedState();
+const initialMeta = getOrCreateInitialMeta();
+const cloudEnabledAtBoot = isCloudConfigured();
+soundEngine.setEnabled(initialGame.soundEnabled);
+applyThemeToDocument(initialGame.cosmetics.activeThemeId);
+
+let syncTimer: number | null = null;
+let cloudListenersAttached = false;
+let cloudInitStarted = false;
+
+export const useGameStore = create<GameStore>((set, get) => {
+  const pushToast = (
+    text: string,
+    tone: ToastMessage['tone'] = 'info',
+    actionModal?: ModalType,
+  ) => {
+    const id = nextFxId('toast');
+    set((s) => ({
+      toasts: [...s.toasts.slice(-2), { id, text, tone, actionModal }],
+    }));
+    window.setTimeout(() => {
+      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+    }, 3200);
+  };
+
+  const pushFloating = (fx: Omit<FloatingEffect, 'id'>) => {
+    const id = nextFxId('fx');
+    set((s) => ({
+      floatingEffects: [...s.floatingEffects.slice(-10), { ...fx, id }],
+    }));
+    window.setTimeout(() => {
+      set((s) => ({
+        floatingEffects: s.floatingEffects.filter((f) => f.id !== id),
+      }));
+    }, 1050);
+  };
+
+  const notifyNewAchievements = (prev: GameState, next: GameState) => {
+    const newly: AchievementDefinition[] = getNewlyCompletedAchievements(prev, next);
+    if (newly.length > 0) {
+      soundEngine.playAchievement();
+      for (const ach of newly) {
+        pushToast(`Достижение: ${ach.title}`, 'gold', 'achievements');
+      }
+    }
+  };
+
+  const applyLoadedGame = (next: GameState, updatedAt: number) => {
+    soundEngine.setEnabled(next.soundEnabled);
+    applyThemeToDocument(next.cosmetics.activeThemeId);
+    persistState(next, updatedAt);
+    set({
+      game: next,
+      selectedCellKey: null,
+      selectedPocketIndex: null,
+      movingGeneratorId: null,
+      pendingUnlockCellKey: null,
+      confirmDeleteTarget: null,
+    });
+  };
+
+  const pushCurrentToCloud = async (updatedAtOverride?: number) => {
+    if (!isCloudConfigured()) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      set({ syncStatus: 'offline', syncError: null });
+      return;
+    }
+
+    const meta = getOrCreateInitialMeta();
+    const clientTs = updatedAtOverride ?? Math.max(meta.localUpdatedAt, Date.now());
+    const state = get().game;
+
+    set({ syncStatus: 'syncing', syncError: null });
+    const res = await pushSaveToCloud(get().profileKey, state, clientTs);
+
+    if (res.ok) {
+      const syncedAt = Date.now();
+      persistSyncMeta({
+        profileKey: get().profileKey,
+        localUpdatedAt: res.data.clientUpdatedAt,
+        lastSyncedAt: syncedAt,
+      });
+      set({
+        syncStatus: 'synced',
+        lastSyncedAt: syncedAt,
+        syncError: null,
+      });
+    } else if (res.reason === 'OFFLINE') {
+      set({ syncStatus: 'offline', syncError: null });
+    } else {
+      set({ syncStatus: 'error', syncError: res.message ?? 'Ошибка синхронизации' });
+    }
+  };
+
+  const scheduleCloudPush = () => {
+    if (!isCloudConfigured() || typeof window === 'undefined') return;
+    if (syncTimer !== null) {
+      window.clearTimeout(syncTimer);
+    }
+    syncTimer = window.setTimeout(() => {
+      syncTimer = null;
+      void pushCurrentToCloud();
+    }, 2500);
+  };
+
+  const commitState = (next: GameState) => {
+    const prev = get().game;
+    persistState(next, Date.now());
+    if (next.cosmetics.activeThemeId !== prev.cosmetics.activeThemeId) {
+      applyThemeToDocument(next.cosmetics.activeThemeId);
+    }
+    set({ game: next });
+    notifyNewAchievements(prev, next);
+    scheduleCloudPush();
+  };
+
+  const getSparkleColors = (state: GameState): string[] => {
+    const def = SPARKLE_STYLES.find((s) => s.id === state.cosmetics.activeSparkleId);
+    return def?.colors ?? SPARKLE_STYLES[0].colors;
+  };
+
+  const handleMergeFeedback = (
+    cellKey: CellKey,
+    next: GameState,
+    mergedTier: number,
+    coinsEarned?: number,
+    comboCount?: number,
+    newBest?: boolean,
+    discovery?: { branchId: string; tier: number; diamondsAwarded: number } | null,
+  ) => {
+    soundEngine.playMerge(comboCount ?? 1, mergedTier);
+    set({ lastMergePopCell: cellKey });
+    window.setTimeout(() => {
+      if (get().lastMergePopCell === cellKey) {
+        set({ lastMergePopCell: null });
+      }
+    }, 340);
+
+    pushFloating({
+      cellKey,
+      kind: 'merge',
+      coins: coinsEarned,
+      diamonds: discovery?.diamondsAwarded,
+      combo: comboCount && comboCount >= 2 ? comboCount : undefined,
+      isNewBest: newBest,
+      sparkleColors: getSparkleColors(next),
+    });
+
+    if (discovery) {
+      soundEngine.playDiscovery();
+      const name = getItemDisplayName(discovery.branchId, discovery.tier);
+      pushToast(`Открыто: ${name} (+${discovery.diamondsAwarded} 💎)`, 'gold', 'collection');
+    }
+  };
+
+  return {
+    game: initialGame,
+    activeModal: null,
+    selectedCellKey: null,
+    selectedPocketIndex: null,
+    movingGeneratorId: null,
+    pendingUnlockCellKey: null,
+    confirmDeleteTarget: null,
+    wobblingGeneratorId: null,
+    spawnWaveDelays: {},
+    floatingEffects: [],
+    toasts: [],
+    lastMergePopCell: null,
+    cloudConfigured: cloudEnabledAtBoot,
+    profileKey: initialMeta.profileKey,
+    syncStatus: cloudEnabledAtBoot ? 'idle' : 'disabled',
+    lastSyncedAt: initialMeta.lastSyncedAt,
+    syncError: null,
+
+    setActiveModal: (modal) =>
+      set({
+        activeModal: modal,
+        pendingUnlockCellKey: null,
+      }),
+    setSelectedCellKey: (key) =>
+      set({ selectedCellKey: key, selectedPocketIndex: null }),
+    setSelectedPocketIndex: (idx) =>
+      set({ selectedPocketIndex: idx, selectedCellKey: null }),
+    setMovingGeneratorId: (id) =>
+      set({
+        movingGeneratorId: id,
+        selectedCellKey: null,
+        selectedPocketIndex: null,
+        pendingUnlockCellKey: null,
+      }),
+    setPendingUnlockCellKey: (key) =>
+      set({ pendingUnlockCellKey: key, selectedCellKey: null }),
+    requestDelete: (target) => {
+      const state = get().game;
+      if (target.kind === 'board') {
+        if (!state.items[target.cellKey]) return;
+      } else {
+        if (!state.pockets[target.slotIndex]?.item) return;
+      }
+      set({ confirmDeleteTarget: target, pendingUnlockCellKey: null });
+    },
+    cancelDelete: () => set({ confirmDeleteTarget: null }),
+    dismissToast: (id) =>
+      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+    pushToast,
+    toggleSound: () => {
+      const next = { ...get().game, soundEnabled: !get().game.soundEnabled };
+      soundEngine.setEnabled(next.soundEnabled);
+      if (next.soundEnabled) soundEngine.playTap();
+      persistState(next);
+      set({ game: next });
+    },
+
+    placeGeneratorAt: (cellKey) => {
+      soundEngine.unlock();
+      const res = placePendingGenerator(get().game, cellKey);
+      if (!res.ok) return;
+      soundEngine.playUnlock();
+      commitState(res.state);
+      const branch = getBranchDefinition(res.event!.generator.branchId);
+      pushToast(`Генератор «${branch.shortName}» установлен`, 'success');
+    },
+
+    relocateGeneratorTo: (generatorId, cellKey) => {
+      soundEngine.unlock();
+      const res = moveGenerator(get().game, generatorId, cellKey);
+      if (!res.ok) return;
+      soundEngine.playSwap();
+      commitState(res.state);
+      set({ movingGeneratorId: null });
+    },
+
+    tapGenerator: (generatorId) => {
+      soundEngine.unlock();
+      const res = activateGenerator(get().game, generatorId);
+      if (!res.ok || !res.event) return;
+
+      if (res.event.boardFull) {
+        soundEngine.playBoardFull();
+        set({ wobblingGeneratorId: generatorId });
+        pushToast('На поле нет свободных клеток', 'info');
+        window.setTimeout(() => {
+          if (get().wobblingGeneratorId === generatorId) {
+            set({ wobblingGeneratorId: null });
+          }
+        }, 420);
+        return;
+      }
+
+      const delays: Record<string, number> = {};
+      let hasCrit = false;
+      let firstDiscovery: {
+        branchId: string;
+        tier: number;
+        diamondsAwarded: number;
+        cellKey?: CellKey;
+      } | null = null;
+      let totalDiscoveryDiamonds = 0;
+
+      res.event.spawned.forEach((entry, idx) => {
+        delays[entry.item.id] = idx * 45;
+        if (entry.isCrit) {
+          hasCrit = true;
+          pushFloating({
+            cellKey: entry.cellKey,
+            kind: 'crit',
+            isCrit: true,
+            sparkleColors: ['#FFE89E', '#FFFFFF', '#F7C96A'],
+          });
+        }
+        if (entry.discovery) {
+          totalDiscoveryDiamonds += entry.discovery.diamondsAwarded;
+          if (!firstDiscovery) firstDiscovery = entry.discovery;
+        }
+      });
+
+      soundEngine.playSpawnWave(res.event.spawned.length, hasCrit);
+      set({ spawnWaveDelays: delays });
+      commitState(res.state);
+
+      if (firstDiscovery) {
+        soundEngine.playDiscovery();
+        const disc = firstDiscovery as {
+          branchId: string;
+          tier: number;
+          diamondsAwarded: number;
+          cellKey?: CellKey;
+        };
+        pushToast(
+          `Открыт новый предмет (+${totalDiscoveryDiamonds} 💎)`,
+          'gold',
+          'collection',
+        );
+        pushFloating({
+          cellKey: disc.cellKey ?? res.event.spawned[0].cellKey,
+          kind: 'unlock',
+          diamonds: totalDiscoveryDiamonds,
+          sparkleColors: getSparkleColors(res.state),
+        });
+      }
+
+      const clearDelay = Math.max(650, res.event.spawned.length * 45 + 350);
+      window.setTimeout(() => {
+        set({ spawnWaveDelays: {} });
+      }, clearDelay);
+    },
+
+    interactBoard: (fromKey, toKey) => {
+      soundEngine.unlock();
+      const res = executeBoardInteraction(get().game, fromKey, toKey);
+      if (!res.ok || !res.event) return false;
+
+      commitState(res.state);
+      set({ selectedCellKey: null, selectedPocketIndex: null });
+
+      if (res.event.action === 'merge') {
+        handleMergeFeedback(
+          res.event.toKey,
+          res.state,
+          res.event.mergedItem?.tier ?? 1,
+          res.event.coinsEarned,
+          res.event.comboCount,
+          res.event.newBest,
+          res.event.discovery,
+        );
+      } else {
+        soundEngine.playSwap();
+      }
+      return true;
+    },
+
+    swipeBoard: (fromKey, dir) => {
+      soundEngine.unlock();
+      const res = executeDirectionalSwipe(get().game, fromKey, dir);
+      if (!res.ok || !res.event) return false;
+
+      commitState(res.state);
+      set({ selectedCellKey: null, selectedPocketIndex: null });
+
+      if (res.event.action === 'merge') {
+        handleMergeFeedback(
+          res.event.toKey,
+          res.state,
+          res.event.mergedItem?.tier ?? 1,
+          res.event.coinsEarned,
+          res.event.comboCount,
+          res.event.newBest,
+          res.event.discovery,
+        );
+      } else {
+        soundEngine.playSwap();
+      }
+      return true;
+    },
+
+    buyCell: (cellKey) => {
+      soundEngine.unlock();
+      const res = unlockCellForDiamonds(get().game, cellKey);
+      if (!res.ok) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов', 'info');
+        }
+        return false;
+      }
+      soundEngine.playUnlock();
+      commitState(res.state);
+      set({ pendingUnlockCellKey: null });
+      pushFloating({
+        cellKey,
+        kind: 'unlock',
+        sparkleColors: getSparkleColors(res.state),
+      });
+      return true;
+    },
+
+    confirmDelete: () => {
+      soundEngine.unlock();
+      const target = get().confirmDeleteTarget;
+      if (!target) return;
+
+      const res =
+        target.kind === 'board'
+          ? deleteBoardItem(get().game, target.cellKey)
+          : deletePocketItem(get().game, target.slotIndex);
+
+      if (!res.ok) {
+        set({ confirmDeleteTarget: null });
+        if (res.reason === 'CANNOT_DELETE_GENERATOR') {
+          pushToast('Генератор нельзя удалить', 'info');
+        }
+        return;
+      }
+
+      soundEngine.playDelete();
+      commitState(res.state);
+      set({
+        confirmDeleteTarget: null,
+        selectedCellKey: null,
+        selectedPocketIndex: null,
+      });
+      pushToast('Предмет удалён, шкала рекорда сброшена', 'danger');
+    },
+
+    buyNewGenerator: (branchIndex) => {
+      soundEngine.unlock();
+      const res = buyGenerator(get().game, branchIndex);
+      if (!res.ok) {
+        if (res.reason === 'NOT_ENOUGH_COINS') {
+          pushToast('Недостаточно монет', 'info');
+        } else if (res.reason === 'PENDING_GENERATOR_EXISTS') {
+          pushToast('Сначала разместите полученный генератор на поле', 'info');
+        }
+        return false;
+      }
+      soundEngine.playAchievement();
+      commitState(res.state);
+      set({ activeModal: null });
+      const branch = getBranchDefinition(res.event!.branchId);
+      const added = res.event!.bonusCellsAdded.length;
+      pushToast(
+        `«${branch.shortName}» открыт! +${added} клетки в подарок — выберите место`,
+        'success',
+      );
+      return true;
+    },
+
+    upgradeCrit: (generatorId) => {
+      soundEngine.unlock();
+      const res = upgradeGeneratorCrit(get().game, generatorId);
+      if (!res.ok) return;
+      soundEngine.playUnlock();
+      commitState(res.state);
+      pushToast('Шанс крит-спавна повышен', 'success');
+    },
+
+    upgradeMinTier: (generatorId) => {
+      soundEngine.unlock();
+      const res = upgradeGeneratorMinTier(get().game, generatorId);
+      if (!res.ok) return;
+      soundEngine.playUnlock();
+      commitState(res.state);
+      pushToast('Минимальный тир повышен', 'success');
+    },
+
+    unlockPocket: (slotIndex) => {
+      soundEngine.unlock();
+      const res = unlockPocketSlot(get().game, slotIndex);
+      if (!res.ok) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов для кармашка', 'info');
+        }
+        return;
+      }
+      soundEngine.playUnlock();
+      commitState(res.state);
+      pushToast('Слот резерва открыт', 'success');
+    },
+
+    storeItemInPocket: (cellKey, slotIndex) => {
+      soundEngine.unlock();
+      const res = moveBoardItemToPocket(get().game, cellKey, slotIndex);
+      if (!res.ok || !res.event) return false;
+      commitState(res.state);
+      set({ selectedCellKey: null, selectedPocketIndex: null });
+      if (res.event.action === 'merge') {
+        handleMergeFeedback(
+          res.event.cellKey,
+          res.state,
+          res.event.mergedItem?.tier ?? 1,
+          res.event.coinsEarned,
+          res.event.comboCount,
+          res.event.newBest,
+          res.event.discovery,
+        );
+      } else {
+        soundEngine.playSwap();
+      }
+      return true;
+    },
+
+    movePocketToBoard: (slotIndex, targetCellKey) => {
+      soundEngine.unlock();
+      const res = movePocketItemToBoard(get().game, slotIndex, targetCellKey);
+      if (!res.ok || !res.event) return false;
+      commitState(res.state);
+      set({ selectedCellKey: null, selectedPocketIndex: null });
+      if (res.event.action === 'merge') {
+        handleMergeFeedback(
+          res.event.cellKey,
+          res.state,
+          res.event.mergedItem?.tier ?? 1,
+          res.event.coinsEarned,
+          res.event.comboCount,
+          res.event.newBest,
+          res.event.discovery,
+        );
+      } else {
+        soundEngine.playSwap();
+      }
+      return true;
+    },
+
+    claimAchievement: (achievementId) => {
+      soundEngine.unlock();
+      const res = claimAchievementReward(get().game, achievementId);
+      if (!res.ok || !res.event) return;
+      soundEngine.playAchievement();
+      commitState(res.state);
+      const reward = res.event.achievement.reward;
+      pushToast(
+        reward.label
+          ? `Получено: +${reward.diamonds} 💎 и ${reward.label}`
+          : `Получено: +${reward.diamonds} 💎`,
+        'gold',
+      );
+    },
+
+    chooseTheme: (themeId) => {
+      soundEngine.unlock();
+      const res = selectOrBuyTheme(get().game, themeId);
+      if (!res.ok) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов для темы', 'info');
+        }
+        return;
+      }
+      soundEngine.playUnlock();
+      commitState(res.state);
+    },
+
+    chooseFrame: (frameId) => {
+      soundEngine.unlock();
+      const res = selectOrBuyFrame(get().game, frameId);
+      if (!res.ok) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов для рамки', 'info');
+        }
+        return;
+      }
+      soundEngine.playUnlock();
+      commitState(res.state);
+    },
+
+    chooseSparkle: (sparkleId) => {
+      soundEngine.unlock();
+      const res = selectOrBuySparkle(get().game, sparkleId);
+      if (!res.ok) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов для эффекта', 'info');
+        }
+        return;
+      }
+      soundEngine.playUnlock();
+      commitState(res.state);
+    },
+
+    getExportCode: () => exportSaveString(get().game),
+
+    applyImportCode: (code) => {
+      const res = importSaveString(code);
+      if (!res.ok) {
+        return {
+          ok: false,
+          error:
+            res.reason === 'EMPTY_CODE'
+              ? 'Вставьте строку сохранения'
+              : 'Не удалось распознать код сохранения',
+        };
+      }
+      applyLoadedGame(res.state, Date.now());
+      scheduleCloudPush();
+      pushToast('Сохранение восстановлено', 'success');
+      return { ok: true };
+    },
+
+    initCloudSync: async () => {
+      if (cloudInitStarted || typeof window === 'undefined') return;
+      cloudInitStarted = true;
+
+      // 1. Recover from IndexedDB if localStorage was wiped by browser cleanup
+      if (!initialHadLocalSave) {
+        const [idbSave, idbMeta] = await Promise.all([
+          loadGameBackupFromIdb(),
+          loadSyncMetaFromIdb(),
+        ]);
+        const recovered = idbSave ? migrateSaveData(idbSave) : null;
+        if (recovered) {
+          const recoveredKey =
+            idbMeta && isValidProfileKey(idbMeta.profileKey)
+              ? idbMeta.profileKey
+              : get().profileKey;
+          const recoveredTs = idbMeta?.localUpdatedAt ?? Date.now();
+          persistSyncMeta({
+            profileKey: recoveredKey,
+            localUpdatedAt: recoveredTs,
+            lastSyncedAt: idbMeta?.lastSyncedAt ?? 0,
+          });
+          set({
+            profileKey: recoveredKey,
+            lastSyncedAt: idbMeta?.lastSyncedAt ?? 0,
+          });
+          applyLoadedGame(recovered, recoveredTs);
+          pushToast('Прогресс восстановлен из резервной копии', 'info');
+        }
+      }
+
+      if (!isCloudConfigured()) {
+        set({ cloudConfigured: false, syncStatus: 'disabled' });
+        return;
+      }
+
+      if (!cloudListenersAttached) {
+        cloudListenersAttached = true;
+        window.addEventListener('online', () => {
+          void get().syncNow();
+        });
+        window.addEventListener('offline', () => {
+          set({ syncStatus: 'offline' });
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden' && syncTimer !== null) {
+            window.clearTimeout(syncTimer);
+            syncTimer = null;
+            void pushCurrentToCloud();
+          }
+        });
+      }
+
+      await get().syncNow();
+    },
+
+    syncNow: async () => {
+      if (!isCloudConfigured()) {
+        set({ cloudConfigured: false, syncStatus: 'disabled' });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        set({ syncStatus: 'offline', syncError: null });
+        return;
+      }
+
+      const key = get().profileKey;
+      const meta = getOrCreateInitialMeta();
+      set({ syncStatus: 'syncing', syncError: null });
+
+      const pullRes = await pullSaveFromCloud(key);
+      if (!pullRes.ok) {
+        set({
+          syncStatus: pullRes.reason === 'OFFLINE' ? 'offline' : 'error',
+          syncError: pullRes.reason === 'OFFLINE' ? null : (pullRes.message ?? 'Ошибка загрузки'),
+        });
+        return;
+      }
+
+      const localState = get().game;
+      const winner = chooseNewerState(localState, meta.localUpdatedAt, pullRes.data);
+
+      if (winner === 'remote' && pullRes.data) {
+        const syncedAt = Date.now();
+        persistSyncMeta({
+          profileKey: key,
+          localUpdatedAt: pullRes.data.clientUpdatedAt,
+          lastSyncedAt: syncedAt,
+        });
+        applyLoadedGame(pullRes.data.state, pullRes.data.clientUpdatedAt);
+        set({ syncStatus: 'synced', lastSyncedAt: syncedAt, syncError: null });
+        return;
+      }
+
+      if (winner === 'local') {
+        await pushCurrentToCloud(meta.localUpdatedAt);
+        return;
+      }
+
+      const syncedAt = Date.now();
+      persistSyncMeta({
+        profileKey: key,
+        localUpdatedAt: meta.localUpdatedAt,
+        lastSyncedAt: syncedAt,
+      });
+      set({ syncStatus: 'synced', lastSyncedAt: syncedAt, syncError: null });
+    },
+
+    connectProfileKey: async (rawKey) => {
+      if (!isCloudConfigured()) {
+        return { ok: false, error: 'Облачная синхронизация ещё не настроена' };
+      }
+      const normalized = normalizeProfileKey(rawKey);
+      if (!isValidProfileKey(normalized)) {
+        return { ok: false, error: 'Формат ключа: FLORA-XXXX-XXXX' };
+      }
+
+      set({ syncStatus: 'syncing', syncError: null });
+      const res = await pullSaveFromCloud(normalized);
+      if (!res.ok) {
+        set({
+          syncStatus: res.reason === 'OFFLINE' ? 'offline' : 'error',
+          syncError: res.message ?? null,
+        });
+        return { ok: false, error: res.message ?? 'Не удалось связаться с базой' };
+      }
+
+      if (!res.data) {
+        set({ syncStatus: 'idle', syncError: null });
+        return { ok: false, error: 'Сохранение с таким ключом не найдено' };
+      }
+
+      const syncedAt = Date.now();
+      persistSyncMeta({
+        profileKey: normalized,
+        localUpdatedAt: res.data.clientUpdatedAt,
+        lastSyncedAt: syncedAt,
+      });
+      set({
+        profileKey: normalized,
+        syncStatus: 'synced',
+        lastSyncedAt: syncedAt,
+        syncError: null,
+      });
+      applyLoadedGame(res.data.state, res.data.clientUpdatedAt);
+      pushToast('Прогресс загружен из облака', 'success');
+      return { ok: true };
+    },
+
+    resetAllProgress: () => {
+      const fresh = createInitialState();
+      const now = Date.now();
+      soundEngine.setEnabled(fresh.soundEnabled);
+      applyThemeToDocument(fresh.cosmetics.activeThemeId);
+      persistState(fresh, now);
+      set({
+        game: fresh,
+        activeModal: null,
+        selectedCellKey: null,
+        selectedPocketIndex: null,
+        movingGeneratorId: null,
+        pendingUnlockCellKey: null,
+        confirmDeleteTarget: null,
+      });
+      if (isCloudConfigured()) {
+        void pushCurrentToCloud(now);
+      }
+      pushToast('Игра начата заново', 'info');
+    },
+  };
+});

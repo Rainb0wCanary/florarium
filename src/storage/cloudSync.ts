@@ -1,0 +1,207 @@
+import { migrateSaveData } from '../engine/serialization';
+import type { GameState } from '../types/game';
+
+const PROFILE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PROFILE_KEY_PATTERN = /^[A-Z0-9][A-Z0-9-]{8,30}[A-Z0-9]$/;
+
+export interface CloudConfig {
+  url: string;
+  anonKey: string;
+}
+
+export function getCloudConfig(): CloudConfig | null {
+  const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
+  const anonKey = (
+    import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+  )?.trim();
+  if (!url || !anonKey) return null;
+  return {
+    url: url.replace(/\/+$/, ''),
+    anonKey,
+  };
+}
+
+export function isCloudConfigured(config: CloudConfig | null = getCloudConfig()): boolean {
+  return config !== null;
+}
+
+function randomByte(): number {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const arr = new Uint8Array(1);
+    crypto.getRandomValues(arr);
+    return arr[0];
+  }
+  return Math.floor(Math.random() * 256);
+}
+
+/** Generates a readable, high-entropy profile key like FLORA-7K2M-9P4Q */
+export function generateProfileKey(prefix = 'FLORA'): string {
+  const pick = (len: number) => {
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      out += PROFILE_ALPHABET[randomByte() % PROFILE_ALPHABET.length];
+    }
+    return out;
+  };
+  return `${prefix}-${pick(4)}-${pick(4)}`;
+}
+
+export function normalizeProfileKey(input: string): string {
+  return input.trim().toUpperCase().replace(/\s+/g, '');
+}
+
+export function isValidProfileKey(input: string): boolean {
+  const normalized = normalizeProfileKey(input);
+  return PROFILE_KEY_PATTERN.test(normalized);
+}
+
+export interface RemoteSaveRecord {
+  profileKey: string;
+  state: GameState;
+  clientUpdatedAt: number;
+  updatedAtIso: string;
+}
+
+export type CloudResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; reason: 'NOT_CONFIGURED' | 'INVALID_KEY' | 'OFFLINE' | 'HTTP_ERROR' | 'INVALID_DATA'; message?: string };
+
+function buildHeaders(config: CloudConfig): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    apikey: config.anonKey,
+  };
+  // Modern sb_publishable_* keys are not JWTs; only legacy eyJ* anon keys belong in Authorization: Bearer.
+  if (config.anonKey.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${config.anonKey}`;
+  }
+  return headers;
+}
+
+export async function pullSaveFromCloud(
+  profileKey: string,
+  config: CloudConfig | null = getCloudConfig(),
+  fetchFn: typeof fetch = fetch,
+): Promise<CloudResult<RemoteSaveRecord | null>> {
+  if (!config) return { ok: false, reason: 'NOT_CONFIGURED' };
+  const normalized = normalizeProfileKey(profileKey);
+  if (!isValidProfileKey(normalized)) {
+    return { ok: false, reason: 'INVALID_KEY', message: 'Неверный формат ключа профиля' };
+  }
+
+  try {
+    const res = await fetchFn(`${config.url}/rest/v1/rpc/load_player_save`, {
+      method: 'POST',
+      headers: buildHeaders(config),
+      body: JSON.stringify({ p_profile_key: normalized }),
+    });
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        reason: 'HTTP_ERROR',
+        message: `Ошибка сервера (${res.status})`,
+      };
+    }
+
+    const rows: unknown = await res.json();
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { ok: true, data: null };
+    }
+
+    const row = rows[0] as Record<string, unknown>;
+    const migrated = migrateSaveData(row.state_json);
+    if (!migrated) {
+      return {
+        ok: false,
+        reason: 'INVALID_DATA',
+        message: 'Повреждённые данные в облаке',
+      };
+    }
+
+    const clientUpdatedAt =
+      typeof row.client_updated_at === 'number' && Number.isFinite(row.client_updated_at)
+        ? row.client_updated_at
+        : 0;
+
+    return {
+      ok: true,
+      data: {
+        profileKey: normalized,
+        state: migrated,
+        clientUpdatedAt,
+        updatedAtIso:
+          typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      },
+    };
+  } catch {
+    return { ok: false, reason: 'OFFLINE', message: 'Нет соединения с сервером' };
+  }
+}
+
+export async function pushSaveToCloud(
+  profileKey: string,
+  state: GameState,
+  clientUpdatedAt: number,
+  config: CloudConfig | null = getCloudConfig(),
+  fetchFn: typeof fetch = fetch,
+): Promise<CloudResult<{ clientUpdatedAt: number; updatedAtIso: string }>> {
+  if (!config) return { ok: false, reason: 'NOT_CONFIGURED' };
+  const normalized = normalizeProfileKey(profileKey);
+  if (!isValidProfileKey(normalized)) {
+    return { ok: false, reason: 'INVALID_KEY', message: 'Неверный формат ключа профиля' };
+  }
+
+  try {
+    const res = await fetchFn(`${config.url}/rest/v1/rpc/upsert_player_save`, {
+      method: 'POST',
+      headers: buildHeaders(config),
+      body: JSON.stringify({
+        p_profile_key: normalized,
+        p_state_json: state,
+        p_save_version: state.saveVersion,
+        p_client_updated_at: Math.max(0, Math.floor(clientUpdatedAt)),
+      }),
+    });
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        reason: 'HTTP_ERROR',
+        message: `Ошибка сервера (${res.status})`,
+      };
+    }
+
+    const rows: unknown = await res.json();
+    const first = Array.isArray(rows) && rows.length > 0 ? (rows[0] as Record<string, unknown>) : null;
+    return {
+      ok: true,
+      data: {
+        clientUpdatedAt:
+          first && typeof first.client_updated_at === 'number'
+            ? first.client_updated_at
+            : clientUpdatedAt,
+        updatedAtIso:
+          first && typeof first.updated_at === 'string'
+            ? first.updated_at
+            : new Date().toISOString(),
+      },
+    };
+  } catch {
+    return { ok: false, reason: 'OFFLINE', message: 'Нет соединения с сервером' };
+  }
+}
+
+export function chooseNewerState(
+  localState: GameState,
+  localUpdatedAt: number,
+  remote: RemoteSaveRecord | null,
+): 'local' | 'remote' | 'equal' {
+  if (!remote) return 'local';
+  if (remote.clientUpdatedAt > localUpdatedAt) return 'remote';
+  if (localUpdatedAt > remote.clientUpdatedAt) return 'local';
+  // Tie-breaker: keep whichever has strictly higher progress
+  if (remote.state.stats.totalMerges > localState.stats.totalMerges) return 'remote';
+  if (remote.state.bestRecordScore > localState.bestRecordScore) return 'remote';
+  return 'equal';
+}

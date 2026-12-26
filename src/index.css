@@ -1,0 +1,277 @@
+@import "tailwindcss";
+
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+
+  /* Theme tokens (updated dynamically from themes.ts) */
+  --bg-start: #fdf5f7;
+  --bg-mid: #f9eaf0;
+  --bg-end: #f3edf8;
+  --glow-1: rgba(244, 178, 198, 0.42);
+  --glow-2: rgba(202, 186, 240, 0.36);
+  --glow-3: rgba(173, 224, 211, 0.25);
+
+  --surface-glass: rgba(255, 252, 253, 0.72);
+  --surface-glass-strong: rgba(255, 252, 253, 0.88);
+  --surface-border: rgba(255, 255, 255, 0.78);
+  --surface-shadow: 0 10px 30px rgba(133, 86, 108, 0.12);
+
+  --tray-bg: rgba(255, 246, 249, 0.62);
+  --tray-border: rgba(229, 194, 209, 0.65);
+
+  --cell-open-bg: rgba(255, 255, 255, 0.78);
+  --cell-open-bg-alt: rgba(253, 246, 249, 0.82);
+  --cell-open-border: rgba(224, 191, 206, 0.75);
+  --cell-open-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 10px rgba(145, 97, 118, 0.08);
+
+  --cell-locked-bg: rgba(235, 220, 230, 0.42);
+  --cell-locked-border: rgba(208, 182, 198, 0.52);
+
+  --card-inner-bg: rgba(255, 255, 255, 0.72);
+  --input-bg: #ffffff;
+  --input-text: #452f3d;
+
+  --text-primary: #452f3d;
+  --text-secondary: #7b6070;
+  --text-muted: #a18898;
+
+  --accent-primary: #d96b90;
+  --accent-primary-soft: rgba(217, 107, 144, 0.16);
+  --accent-secondary: #7b62c4;
+  --accent-gold: #d59b3a;
+  --accent-mint: #4aa38b;
+  --accent-danger: #c9586b;
+
+  --record-track: rgba(182, 141, 162, 0.22);
+  --record-fill-start: #e688a8;
+  --record-fill-end: #c48ce0;
+
+  --frame-ring-color: rgba(224, 191, 206, 0.8);
+  --frame-glow: none;
+
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Nunito', -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    background: linear-gradient(160deg, var(--bg-start) 0%, var(--bg-mid) 52%, var(--bg-end) 100%);
+  }
+
+  button,
+  a,
+  [role='button'],
+  .tappable {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.app-shell {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(circle at 14% 12%, var(--glow-1), transparent 46%),
+    radial-gradient(circle at 86% 24%, var(--glow-2), transparent 44%),
+    radial-gradient(circle at 50% 92%, var(--glow-3), transparent 48%),
+    linear-gradient(165deg, var(--bg-start) 0%, var(--bg-mid) 52%, var(--bg-end) 100%);
+}
+
+.glass-panel {
+  background: var(--surface-glass);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.glass-strong {
+  background: var(--surface-glass-strong);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.board-surface {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sheet-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sheet-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.h-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.h-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.cell-frame-porcelain {
+  border-radius: 16px;
+  border: 1.5px solid var(--cell-open-border);
+  box-shadow: var(--cell-open-shadow);
+}
+
+.cell-frame-gold_filigree {
+  border-radius: 14px;
+  border: 1.5px solid rgba(213, 155, 58, 0.58);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 245, 222, 0.65),
+    0 3px 12px rgba(186, 134, 48, 0.16);
+}
+
+.cell-frame-crystal_facet {
+  border-radius: 18px;
+  border: 1.5px solid rgba(154, 146, 228, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 6px rgba(156, 132, 220, 0.18),
+    0 4px 12px rgba(120, 102, 184, 0.16);
+}
+
+.selectable-code {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+@keyframes gentle-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 1;
+  }
+}
+
+@keyframes rank-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gen-breathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes shimmer-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+.animate-gentle-pulse {
+  animation: gentle-pulse 1.4s ease-in-out infinite;
+}
+
+.animate-rank-spin {
+  animation: rank-spin 12s linear infinite;
+}
+
+.animate-gen-breathe {
+  animation: gen-breathe 2.8s ease-in-out infinite;
+}
+
+.shimmer-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 100%
+  );
+  animation: shimmer-slide 2.8s ease-in-out infinite;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift:hover {
+    transform: translateY(-1px);
+  }
+  .hover-bright:hover {
+    filter: brightness(1.03);
+  }
+}
+
+.press-scale {
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
+}
+
+.press-scale:active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gentle-pulse,
+  .animate-rank-spin,
+  .animate-gen-breathe,
+  .shimmer-bar::after {
+    animation: none !important;
+  }
+}
