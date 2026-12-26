@@ -1,5 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ItemArtwork } from './assets/svg/ItemArtwork';
 import { BottomNav } from './components/BottomNav';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
@@ -11,34 +10,13 @@ import {
 } from './components/GameBoard';
 import { ToastLayer } from './components/ToastLayer';
 import { TopHud } from './components/TopHud';
+import { AchievementsModal } from './components/modals/AchievementsModal';
+import { CollectionModal } from './components/modals/CollectionModal';
+import { GeneratorShopModal } from './components/modals/GeneratorShopModal';
+import { SettingsModal } from './components/modals/SettingsModal';
+import { ThemesModal } from './components/modals/ThemesModal';
 import { useGameStore } from './store/gameStore';
 import type { CellKey, ItemInstance } from './types/game';
-
-const GeneratorShopModal = lazy(() =>
-  import('./components/modals/GeneratorShopModal').then((m) => ({
-    default: m.GeneratorShopModal,
-  })),
-);
-const CollectionModal = lazy(() =>
-  import('./components/modals/CollectionModal').then((m) => ({
-    default: m.CollectionModal,
-  })),
-);
-const AchievementsModal = lazy(() =>
-  import('./components/modals/AchievementsModal').then((m) => ({
-    default: m.AchievementsModal,
-  })),
-);
-const ThemesModal = lazy(() =>
-  import('./components/modals/ThemesModal').then((m) => ({
-    default: m.ThemesModal,
-  })),
-);
-const SettingsModal = lazy(() =>
-  import('./components/modals/SettingsModal').then((m) => ({
-    default: m.SettingsModal,
-  })),
-);
 
 const DRAG_THRESHOLD_PX = 10;
 const SHORT_SWIPE_MIN_DIST = 16;
@@ -511,33 +489,11 @@ export function App() {
       <ToastLayer />
       <DeleteConfirmModal />
 
-      <AnimatePresence>
-        {activeModal === 'shop' && (
-          <Suspense key="shop" fallback={null}>
-            <GeneratorShopModal />
-          </Suspense>
-        )}
-        {activeModal === 'collection' && (
-          <Suspense key="collection" fallback={null}>
-            <CollectionModal />
-          </Suspense>
-        )}
-        {activeModal === 'achievements' && (
-          <Suspense key="achievements" fallback={null}>
-            <AchievementsModal />
-          </Suspense>
-        )}
-        {activeModal === 'themes' && (
-          <Suspense key="themes" fallback={null}>
-            <ThemesModal />
-          </Suspense>
-        )}
-        {activeModal === 'settings' && (
-          <Suspense key="settings" fallback={null}>
-            <SettingsModal />
-          </Suspense>
-        )}
-      </AnimatePresence>
+      {activeModal === 'shop' && <GeneratorShopModal />}
+      {activeModal === 'collection' && <CollectionModal />}
+      {activeModal === 'achievements' && <AchievementsModal />}
+      {activeModal === 'themes' && <ThemesModal />}
+      {activeModal === 'settings' && <SettingsModal />}
     </div>
   );
 }

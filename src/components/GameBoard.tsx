@@ -1,5 +1,4 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { Coins, Gem, Lock, Sparkles } from 'lucide-react';
 import { GeneratorArtwork } from '../assets/svg/GeneratorArtwork';
 import { ItemArtwork } from '../assets/svg/ItemArtwork';
@@ -362,25 +361,20 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
       }}
     >
       {/* Contextual helper pill */}
-      <AnimatePresence>
-        {pendingBranch && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="absolute top-1 left-1/2 -translate-x-1/2 z-30 glass-strong rounded-full px-4 py-1.5 flex items-center gap-1.5 shadow-md whitespace-nowrap"
-            style={{ borderColor: pendingBranch.palette.border }}
-          >
-            <Sparkles
-              className="w-3.5 h-3.5 shrink-0"
-              style={{ color: pendingBranch.palette.primary }}
-            />
-            <span className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
-              Выберите клетку для «{pendingBranch.shortName}»
-            </span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {pendingBranch && (
+        <div
+          className="absolute top-1 left-1/2 -translate-x-1/2 z-30 glass-strong animate-toast-in rounded-full px-4 py-1.5 flex items-center gap-1.5 shadow-md whitespace-nowrap"
+          style={{ borderColor: pendingBranch.palette.border }}
+        >
+          <Sparkles
+            className="w-3.5 h-3.5 shrink-0"
+            style={{ color: pendingBranch.palette.primary }}
+          />
+          <span className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
+            Выберите клетку для «{pendingBranch.shortName}»
+          </span>
+        </div>
+      )}
 
       {/* Scaled centered grid */}
       <div
@@ -456,41 +450,36 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                       </span>
                     </button>
 
-                    <AnimatePresence>
-                      {isPopoverOpen && (() => {
-                        const vertClass =
-                          rIdx === 0 ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]';
-                        const horizClass =
-                          cIdx === 0
-                            ? 'left-0'
-                            : cIdx === bounds.cols - 1
-                              ? 'right-0'
-                              : 'left-1/2 -translate-x-1/2';
-                        return (
-                          <motion.div
-                            initial={{ opacity: 0, scale: 0.86, y: rIdx === 0 ? -6 : 6 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.86, y: rIdx === 0 ? -6 : 6 }}
-                            className={`absolute z-40 ${vertClass} ${horizClass} glass-strong rounded-2xl px-2.5 py-2 shadow-xl flex flex-col items-center gap-1.5 whitespace-nowrap`}
-                            style={{ borderColor: 'var(--accent-secondary)' }}
+                    {isPopoverOpen && (() => {
+                      const vertClass =
+                        rIdx === 0 ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]';
+                      const horizClass =
+                        cIdx === 0
+                          ? 'left-0'
+                          : cIdx === bounds.cols - 1
+                            ? 'right-0'
+                            : 'left-1/2 -translate-x-1/2';
+                      return (
+                        <div
+                          className={`absolute z-40 ${vertClass} ${horizClass} glass-strong animate-modal-pop rounded-2xl px-2.5 py-2 shadow-xl flex flex-col items-center gap-1.5 whitespace-nowrap`}
+                          style={{ borderColor: 'var(--accent-secondary)' }}
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              buyCell(cellKey);
+                            }}
+                            disabled={!canAfford}
+                            className="press-scale rounded-xl px-3 py-1.5 text-[12px] font-extrabold text-white flex items-center gap-1 disabled:opacity-45"
+                            style={{ background: 'var(--accent-secondary)' }}
                           >
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                buyCell(cellKey);
-                              }}
-                              disabled={!canAfford}
-                              className="press-scale rounded-xl px-3 py-1.5 text-[12px] font-extrabold text-white flex items-center gap-1 disabled:opacity-45"
-                              style={{ background: 'var(--accent-secondary)' }}
-                            >
-                              <span>Открыть за {nextCellCost}</span>
-                              <Gem className="w-3.5 h-3.5" />
-                            </button>
-                          </motion.div>
-                        );
-                      })()}
-                    </AnimatePresence>
+                            <span>Открыть за {nextCellCost}</span>
+                            <Gem className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               }

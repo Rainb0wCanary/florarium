@@ -1089,6 +1089,18 @@ function renderFamilyForm(
   }
 }
 
+const SILHOUETTE_PALETTE: BranchPalette = {
+  primary: '#8B8089',
+  secondary: '#9F949E',
+  light: '#B3A9B2',
+  deep: '#786D76',
+  accent: '#9A9098',
+  glow: 'transparent',
+  bgSoft: 'transparent',
+  border: 'transparent',
+  text: '#786D76',
+};
+
 export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo(({
   branchId,
   tier,
@@ -1100,7 +1112,7 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo(({
   const uid = useId().replace(/:/g, '');
   const branch = getBranchDefinition(branchId);
   const rank = getRankInfo(tier);
-  const p = branch.palette;
+  const p = silhouette ? SILHOUETTE_PALETTE : branch.palette;
 
   return (
     <div
@@ -1131,11 +1143,7 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo(({
         height="100%"
         className="relative z-10 overflow-visible"
         aria-hidden="true"
-        style={
-          silhouette
-            ? { filter: 'brightness(0) saturate(0) opacity(0.18)' }
-            : undefined
-        }
+        style={silhouette ? { opacity: 0.34 } : undefined}
       >
         <defs>
           <linearGradient id={`${uid}-g1`} x1="0" y1="0" x2="1" y2="1">

@@ -15,20 +15,21 @@ interface NavItem {
 }
 
 export const BottomNav: React.FC = memo(() => {
-  const game = useGameStore((s) => s.game);
+  // Primitive selectors prevent BottomNav from re-rendering on every board move
+  const claimable = useGameStore((s) => getClaimableAchievementCount(s.game));
+  const canBuyNextGen = useGameStore((s) => {
+    const nextBranchIdx = getNextAvailableBranchIndex(s.game);
+    return getGeneratorUnlockStatus(s.game, nextBranchIdx).canBuy;
+  });
   const activeModal = useGameStore((s) => s.activeModal);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
-
-  const claimable = getClaimableAchievementCount(game);
-  const nextBranchIdx = getNextAvailableBranchIndex(game);
-  const nextGenStatus = getGeneratorUnlockStatus(game, nextBranchIdx);
 
   const items: NavItem[] = [
     {
       id: 'shop',
       label: 'Генераторы',
       icon: Sparkles,
-      badge: nextGenStatus.canBuy,
+      badge: canBuyNextGen,
     },
     {
       id: 'collection',

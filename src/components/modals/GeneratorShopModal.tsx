@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { Coins, Lock, Sparkles, TrendingUp, X } from 'lucide-react';
 import { GeneratorArtwork } from '../../assets/svg/GeneratorArtwork';
 import {
@@ -29,20 +28,13 @@ export const GeneratorShopModal: React.FC = () => {
   const branchIndices = Array.from({ length: showUpTo + 1 }, (_, i) => i);
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35"
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 animate-overlay-in"
       onClick={() => setActiveModal(null)}
     >
-      <motion.section
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+      <section
         onClick={(e) => e.stopPropagation()}
-        className="glass-strong w-full max-w-[460px] max-h-[82dvh] rounded-t-[32px] flex flex-col overflow-hidden shadow-2xl"
+        className="glass-strong animate-sheet-in w-full max-w-[460px] max-h-[82dvh] rounded-t-[32px] flex flex-col overflow-hidden"
         style={{ paddingBottom: 'calc(var(--sab) + 12px)' }}
       >
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b" style={{ borderColor: 'var(--tray-border)' }}>
@@ -236,7 +228,7 @@ export const GeneratorShopModal: React.FC = () => {
             );
           })}
         </div>
-      </motion.section>
-    </motion.div>
+      </section>
+    </div>
   );
 };

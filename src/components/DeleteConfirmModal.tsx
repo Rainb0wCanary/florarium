@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 import { ItemArtwork } from '../assets/svg/ItemArtwork';
 import { getItemDisplayName } from '../config/branches';
@@ -53,24 +52,17 @@ export const DeleteConfirmModal: React.FC = () => {
     rafRef.current = requestAnimationFrame(tick);
   };
 
+  if (!target || !item) return null;
+
   return (
-    <AnimatePresence>
-      {target && item && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-5 bg-black/35"
-          onClick={cancelDelete}
-        >
-          <motion.div
-            initial={{ scale: 0.9, y: 16, opacity: 0 }}
-            animate={{ scale: 1, y: 0, opacity: 1 }}
-            exit={{ scale: 0.92, y: 12, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-            onClick={(e) => e.stopPropagation()}
-            className="glass-strong w-full max-w-[330px] rounded-[28px] p-5 flex flex-col items-center text-center shadow-2xl"
-          >
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center p-5 bg-black/35 animate-overlay-in"
+      onClick={cancelDelete}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="glass-strong animate-modal-pop w-full max-w-[330px] rounded-[28px] p-5 flex flex-col items-center text-center"
+      >
             <button
               type="button"
               onClick={cancelDelete}
@@ -149,9 +141,7 @@ export const DeleteConfirmModal: React.FC = () => {
             <p className="text-[11px] font-semibold mt-2.5" style={{ color: 'var(--text-muted)' }}>
               Удерживайте кнопку 0.5 сек для подтверждения
             </p>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 };
