@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ItemArtwork } from './assets/svg/ItemArtwork';
 import { BottomNav } from './components/BottomNav';
@@ -49,6 +49,7 @@ const TOUCH_LIFT_Y = 24;
 const ZONE_HIT_PAD = 5;
 
 interface RectEntry {
+  el: HTMLElement;
   left: number;
   top: number;
   right: number;
@@ -75,6 +76,7 @@ interface InternalDragRef {
   currentX: number;
   currentY: number;
   isDragging: boolean;
+  hoveredEl: HTMLElement | null;
   hoveredCellKey: CellKey | null;
   hoveredDropZone: string | null;
   rects: DropRectSnapshot | null;
@@ -89,6 +91,7 @@ function captureDropRects(): DropRectSnapshot {
     if (!key) return;
     const r = el.getBoundingClientRect();
     cells.push({
+      el,
       left: r.left,
       top: r.top,
       right: r.right,
@@ -100,6 +103,7 @@ function captureDropRects(): DropRectSnapshot {
   document.querySelectorAll<HTMLElement>('[data-drop-delete="true"]').forEach((el) => {
     const r = el.getBoundingClientRect();
     zones.push({
+      el,
       left: r.left - ZONE_HIT_PAD,
       top: r.top - ZONE_HIT_PAD,
       right: r.right + ZONE_HIT_PAD,
@@ -113,6 +117,7 @@ function captureDropRects(): DropRectSnapshot {
     if (idx === undefined) return;
     const r = el.getBoundingClientRect();
     zones.push({
+      el,
       left: r.left - ZONE_HIT_PAD,
       top: r.top - ZONE_HIT_PAD,
       right: r.right + ZONE_HIT_PAD,
@@ -128,28 +133,22 @@ function hitTestSnapshot(
   rects: DropRectSnapshot,
   x: number,
   y: number,
-): { cellKey: CellKey | null; dropZone: string | null } {
-  let dropZone: string | null = null;
+): { el: HTMLElement | null; cellKey: CellKey | null; dropZone: string | null } {
   for (let i = 0; i < rects.zones.length; i++) {
     const z = rects.zones[i];
     if (x >= z.left && x <= z.right && y >= z.top && y <= z.bottom) {
-      dropZone = z.dropZone ?? null;
-      break;
+      return { el: z.el, cellKey: null, dropZone: z.dropZone ?? null };
     }
   }
 
-  let cellKey: CellKey | null = null;
-  if (!dropZone) {
-    for (let i = 0; i < rects.cells.length; i++) {
-      const c = rects.cells[i];
-      if (x >= c.left && x <= c.right && y >= c.top && y <= c.bottom) {
-        cellKey = c.cellKey ?? null;
-        break;
-      }
+  for (let i = 0; i < rects.cells.length; i++) {
+    const c = rects.cells[i];
+    if (x >= c.left && x <= c.right && y >= c.top && y <= c.bottom) {
+      return { el: c.el, cellKey: c.cellKey ?? null, dropZone: null };
     }
   }
 
-  return { cellKey, dropZone };
+  return { el: null, cellKey: null, dropZone: null };
 }
 
 export function App() {
@@ -172,7 +171,10 @@ export function App() {
     timer: number | null;
   } | null>(null);
 
-  const isClickSuppressed = () => performance.now() < suppressClickUntilRef.current;
+  const isClickSuppressed = useCallback(
+    () => performance.now() < suppressClickUntilRef.current,
+    [],
+  );
 
   const positionGhost = (clientX: number, clientY: number, pointerType: string) => {
     const el = ghostRef.current;
@@ -222,6 +224,13 @@ export function App() {
         if (dist < DRAG_THRESHOLD_PX) return;
         d.isDragging = true;
         d.rects = captureDropRects();
+        // Trigger React state ONCE at drag start to dim origin and glow matching pairs
+        setDragVisual({
+          sourceKind: d.sourceKind,
+          cellKey: d.cellKey,
+          pocketIndex: d.pocketIndex,
+          item: d.item,
+        });
       }
 
       const liftY = d.pointerType === 'touch' ? TOUCH_LIFT_Y : 0;
@@ -229,25 +238,23 @@ export function App() {
       const hitY = e.clientY - liftY;
       positionGhost(e.clientX, e.clientY, d.pointerType);
 
-      const { cellKey, dropZone } = d.rects
+      const { el, cellKey, dropZone } = d.rects
         ? hitTestSnapshot(d.rects, hitX, hitY)
-        : { cellKey: null, dropZone: null };
+        : { el: null, cellKey: null, dropZone: null };
 
-      if (
-        cellKey !== d.hoveredCellKey ||
-        dropZone !== d.hoveredDropZone ||
-        !ghostRef.current
-      ) {
+      // Flip data-drag-hover directly on the DOM — zero React re-renders during drag!
+      const nextHoverEl =
+        el && !(d.sourceKind === 'board' && cellKey === d.cellKey) ? el : null;
+      if (nextHoverEl !== d.hoveredEl) {
+        if (d.hoveredEl) {
+          d.hoveredEl.removeAttribute('data-drag-hover');
+        }
+        if (nextHoverEl) {
+          nextHoverEl.setAttribute('data-drag-hover', 'true');
+        }
+        d.hoveredEl = nextHoverEl;
         d.hoveredCellKey = cellKey;
         d.hoveredDropZone = dropZone;
-        setDragVisual({
-          sourceKind: d.sourceKind,
-          cellKey: d.cellKey,
-          pocketIndex: d.pocketIndex,
-          item: d.item,
-          hoveredCellKey: cellKey,
-          hoveredDropZone: dropZone,
-        });
       }
     };
 
@@ -276,6 +283,10 @@ export function App() {
       // Item drag/swipe release
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;
+      if (d.hoveredEl) {
+        d.hoveredEl.removeAttribute('data-drag-hover');
+        d.hoveredEl = null;
+      }
       dragRef.current = null;
 
       if (!d.isDragging) return;
@@ -352,7 +363,7 @@ export function App() {
     };
   }, []);
 
-  const handleBoardItemPointerDown = (
+  const handleBoardItemPointerDown = useCallback((
     e: React.PointerEvent,
     cellKey: CellKey,
     item: ItemInstance,
@@ -374,13 +385,14 @@ export function App() {
       currentX: e.clientX,
       currentY: e.clientY,
       isDragging: false,
+      hoveredEl: null,
       hoveredCellKey: null,
       hoveredDropZone: null,
       rects: null,
     };
-  };
+  }, []);
 
-  const handlePocketPointerDown = (e: React.PointerEvent, slotIndex: number) => {
+  const handlePocketPointerDown = useCallback((e: React.PointerEvent, slotIndex: number) => {
     const store = useGameStore.getState();
     const item = store.game.pockets[slotIndex]?.item;
     if (!item) return;
@@ -398,13 +410,14 @@ export function App() {
       currentX: e.clientX,
       currentY: e.clientY,
       isDragging: false,
+      hoveredEl: null,
       hoveredCellKey: null,
       hoveredDropZone: null,
       rects: null,
     };
-  };
+  }, []);
 
-  const handleGeneratorPointerDown = (
+  const handleGeneratorPointerDown = useCallback((
     e: React.PointerEvent,
     generatorId: string,
     cellKey: CellKey,
@@ -437,7 +450,7 @@ export function App() {
       longPressed: false,
       timer,
     };
-  };
+  }, []);
 
   return (
     <div className="app-shell">
@@ -452,18 +465,17 @@ export function App() {
 
       <EdgeControls
         isDragging={Boolean(dragVisual)}
-        hoveredDropZone={dragVisual?.hoveredDropZone ?? null}
         isClickSuppressed={isClickSuppressed}
         onPocketPointerDown={handlePocketPointerDown}
       />
 
       <BottomNav />
 
-      {/* Zero-rerender drag ghost positioned via translate3d */}
+      {/* Zero-rerender drag ghost positioned via translate3d (no drop-shadow filter) */}
       {dragVisual && (
         <div
           ref={ghostRef}
-          className="fixed top-0 left-0 z-[60] pointer-events-none w-[62px] h-[62px] flex items-center justify-center drop-shadow-xl"
+          className="fixed top-0 left-0 z-[60] pointer-events-none w-[62px] h-[62px] flex items-center justify-center"
           style={{ willChange: 'transform' }}
         >
           <ItemArtwork branchId={dragVisual.item.branchId} tier={dragVisual.item.tier} />

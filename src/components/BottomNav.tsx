@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Award, BookOpen, Palette, Sparkles } from 'lucide-react';
 import { getClaimableAchievementCount } from '../engine/achievements';
 import {
@@ -14,7 +14,7 @@ interface NavItem {
   badge?: number | boolean;
 }
 
-export const BottomNav: React.FC = () => {
+export const BottomNav: React.FC = memo(() => {
   const game = useGameStore((s) => s.game);
   const activeModal = useGameStore((s) => s.activeModal);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
@@ -99,4 +99,6 @@ export const BottomNav: React.FC = () => {
       </div>
     </nav>
   );
-};
+});
+
+BottomNav.displayName = 'BottomNav';

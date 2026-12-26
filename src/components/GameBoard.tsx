@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Coins, Gem, Lock, Sparkles } from 'lucide-react';
 import { GeneratorArtwork } from '../assets/svg/GeneratorArtwork';
@@ -16,13 +16,101 @@ import { canMergeItems, findMatchingCellKeys } from '../engine/merge';
 import { useGameStore } from '../store/gameStore';
 import type { CellKey, EngineDirection, ItemInstance } from '../types/game';
 
+const PARTICLE_VECTORS = [
+  { x: '28px', y: '5px', rot: '102deg' },
+  { x: '16px', y: '28px', rot: '140deg' },
+  { x: '-14px', y: '34px', rot: '220deg' },
+  { x: '-26px', y: '6px', rot: '270deg' },
+  { x: '-18px', y: '-24px', rot: '310deg' },
+  { x: '18px', y: '-28px', rot: '410deg' },
+];
+
+/** Isolated subscriber so particle updates never re-render the grid cells or SVGs */
+const FloatingCellEffects: React.FC<{ cellSize: number; minRow: number; minCol: number; gap: number; padding: number }> = memo(({
+  cellSize,
+  minRow,
+  minCol,
+  gap,
+  padding,
+}) => {
+  const floatingEffects = useGameStore((s) => s.floatingEffects);
+  if (floatingEffects.length === 0) return null;
+
+  return (
+    <div className="absolute inset-0 pointer-events-none z-40">
+      {floatingEffects.map((fx) => {
+        const { row, col } = parseCellKey(fx.cellKey);
+        const left = padding + (col - minCol) * (cellSize + gap);
+        const top = padding + (row - minRow) * (cellSize + gap);
+
+        return (
+          <div
+            key={fx.id}
+            className="absolute flex items-center justify-center"
+            style={{ left, top, width: cellSize, height: cellSize }}
+          >
+            {fx.sparkleColors &&
+              PARTICLE_VECTORS.map((vec, idx) => {
+                const color = fx.sparkleColors![idx % fx.sparkleColors!.length];
+                return (
+                  <span
+                    key={idx}
+                    className="absolute w-2.5 h-2.5 rounded-full animate-fx-particle"
+                    style={
+                      {
+                        background: color,
+                        '--tx': vec.x,
+                        '--ty': vec.y,
+                        '--rot': vec.rot,
+                      } as React.CSSProperties
+                    }
+                  />
+                );
+              })}
+
+            <div className="flex flex-col items-center gap-0.5 whitespace-nowrap animate-fx-float">
+              {fx.isNewBest && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9.5px] font-black shadow-sm">
+                  Рекорд!
+                </span>
+              )}
+              {fx.isCrit && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-white text-[9px] font-black shadow-sm">
+                  Крит!
+                </span>
+              )}
+              {fx.coins !== undefined && fx.coins > 0 && (
+                <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/95 text-[11px] font-extrabold text-amber-600 shadow-sm">
+                  +{fx.coins}
+                  <Coins className="w-2.5 h-2.5" />
+                </span>
+              )}
+              {fx.diamonds !== undefined && fx.diamonds > 0 && (
+                <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-violet-500 text-[10px] font-extrabold text-white shadow-sm">
+                  +{fx.diamonds}
+                  <Gem className="w-2.5 h-2.5" />
+                </span>
+              )}
+              {fx.combo !== undefined && fx.combo >= 2 && (
+                <span className="text-[10px] font-black text-rose-500">
+                  x{fx.combo}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+});
+
+FloatingCellEffects.displayName = 'FloatingCellEffects';
+
 export interface DragVisualState {
   sourceKind: 'board' | 'pocket';
   cellKey?: CellKey;
   pocketIndex?: number;
   item: ItemInstance;
-  hoveredCellKey: CellKey | null;
-  hoveredDropZone: string | null;
 }
 
 interface GameBoardProps {
@@ -40,7 +128,7 @@ interface GameBoardProps {
   ) => void;
 }
 
-export const GameBoard: React.FC<GameBoardProps> = ({
+export const GameBoard: React.FC<GameBoardProps> = memo(({
   dragVisual,
   isClickSuppressed,
   onBoardItemPointerDown,
@@ -53,7 +141,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const pendingUnlockCellKey = useGameStore((s) => s.pendingUnlockCellKey);
   const wobblingGeneratorId = useGameStore((s) => s.wobblingGeneratorId);
   const spawnWaveDelays = useGameStore((s) => s.spawnWaveDelays);
-  const floatingEffects = useGameStore((s) => s.floatingEffects);
   const lastMergePopCell = useGameStore((s) => s.lastMergePopCell);
 
   const placeGeneratorAt = useGameStore((s) => s.placeGeneratorAt);
@@ -409,7 +496,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               const generator = generatorByCell.get(cellKey);
               const isSelected = selectedCellKey === cellKey;
               const isMatch = matchingKeys.has(cellKey);
-              const isHovered = Boolean(dragVisual && dragVisual.hoveredCellKey === cellKey);
               const isDraggedAway = Boolean(
                 dragVisual &&
                 dragVisual.sourceKind === 'board' &&
@@ -424,7 +510,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               const isMergePop = lastMergePopCell === cellKey;
               const checker = (Math.abs(row) + Math.abs(col)) % 2 === 0;
               const spawnDelay = item ? spawnWaveDelays[item.id] : undefined;
-              const cellEffects = floatingEffects.filter((f) => f.cellKey === cellKey);
 
               return (
                 <div
@@ -438,23 +523,18 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     width: cellSize,
                     height: cellSize,
                     background: checker ? 'var(--cell-open-bg)' : 'var(--cell-open-bg-alt)',
-                    borderColor: isHovered
-                      ? 'var(--accent-primary)'
-                      : isPlacementTarget
-                        ? pendingBranch?.palette.primary ?? 'var(--accent-primary)'
-                        : isMatch
-                          ? 'var(--accent-gold)'
-                          : isSelected
-                            ? 'var(--accent-primary)'
-                            : undefined,
-                    boxShadow: isHovered
-                      ? '0 0 0 3px var(--accent-primary-soft)'
+                    borderColor: isPlacementTarget
+                      ? pendingBranch?.palette.primary ?? 'var(--accent-primary)'
                       : isMatch
-                        ? '0 0 0 3px rgba(241, 190, 98, 0.35), 0 0 14px rgba(241, 190, 98, 0.4)'
+                        ? 'var(--accent-gold)'
                         : isSelected
-                          ? '0 0 0 3px var(--accent-primary-soft)'
+                          ? 'var(--accent-primary)'
                           : undefined,
-                    transform: isHovered ? 'scale(1.06)' : undefined,
+                    boxShadow: isMatch
+                      ? '0 0 0 3px rgba(241, 190, 98, 0.35), 0 0 12px rgba(241, 190, 98, 0.32)'
+                      : isSelected
+                        ? '0 0 0 3px var(--accent-primary-soft)'
+                        : undefined,
                   }}
                 >
                   {/* Matching pair soft breathing halo */}
@@ -468,21 +548,19 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     />
                   )}
 
-                  {/* Generator */}
+                  {/* Generator (pure CSS animations) */}
                   {generator && (
-                    <motion.div
+                    <div
                       data-generator-id={generator.id}
                       onPointerDown={(e) => onGeneratorPointerDown(e, generator.id, cellKey)}
-                      animate={
-                        isWobbling
-                          ? { rotate: [0, -10, 10, -7, 7, 0], scale: [1, 0.96, 1] }
-                          : isMovingThisGen
-                            ? { scale: 1.08, y: -3 }
-                            : { rotate: 0, scale: 1, y: 0 }
-                      }
-                      transition={{ duration: isWobbling ? 0.4 : 0.2 }}
-                      className="relative w-[84%] h-[84%] flex items-center justify-center cursor-pointer animate-gen-breathe"
-                      style={{ touchAction: 'none' }}
+                      className={`relative w-[84%] h-[84%] flex items-center justify-center cursor-pointer ${
+                        isWobbling ? 'animate-gen-wobble' : 'animate-gen-breathe'
+                      }`}
+                      style={{
+                        touchAction: 'none',
+                        transform: isMovingThisGen ? 'translateY(-3px) scale(1.08)' : undefined,
+                        transition: 'transform 160ms ease',
+                      }}
                     >
                       <div
                         className="absolute inset-1 rounded-full pointer-events-none"
@@ -499,114 +577,46 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                       >
                         +
                       </span>
-                    </motion.div>
+                    </div>
                   )}
 
-                  {/* Item */}
+                  {/* Item (pure CSS animations) */}
                   {item && !generator && (
-                    <motion.div
+                    <div
                       key={item.id}
-                      initial={
-                        spawnDelay !== undefined
-                          ? { scale: 0.2, opacity: 0, y: -12 }
-                          : false
-                      }
-                      animate={{
-                        scale: isDraggedAway ? 0.45 : isMergePop ? [0.76, 1.18, 1] : isSelected ? 1.08 : 1,
-                        opacity: isDraggedAway ? 0.28 : 1,
-                        y: 0,
-                      }}
-                      transition={
-                        spawnDelay !== undefined
-                          ? {
-                              type: 'spring',
-                              stiffness: 380,
-                              damping: 20,
-                              delay: spawnDelay / 1000,
-                            }
-                          : isMergePop
-                            ? { duration: 0.32, ease: 'easeOut' }
-                            : { type: 'spring', stiffness: 420, damping: 28 }
-                      }
                       onPointerDown={(e) => onBoardItemPointerDown(e, cellKey, item)}
-                      className="w-[82%] h-[82%] flex items-center justify-center cursor-grab active:cursor-grabbing"
-                      style={{ touchAction: 'none' }}
+                      className={`w-[82%] h-[82%] flex items-center justify-center cursor-grab active:cursor-grabbing ${
+                        spawnDelay !== undefined
+                          ? 'animate-item-spawn'
+                          : isMergePop
+                            ? 'animate-item-merge'
+                            : ''
+                      }`}
+                      style={{
+                        touchAction: 'none',
+                        animationDelay: spawnDelay !== undefined ? `${spawnDelay}ms` : undefined,
+                        transform: isDraggedAway ? 'scale(0.45)' : isSelected ? 'scale(1.08)' : undefined,
+                        opacity: isDraggedAway ? 0.28 : 1,
+                        transition: 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease',
+                      }}
                     >
                       <ItemArtwork branchId={item.branchId} tier={item.tier} />
-                    </motion.div>
-                  )}
-
-                  {/* Floating merge/crit/discovery particles & pills */}
-                  {cellEffects.map((fx) => (
-                    <div
-                      key={fx.id}
-                      className="absolute inset-0 pointer-events-none z-40 flex items-center justify-center"
-                    >
-                      {fx.sparkleColors &&
-                        Array.from({ length: 7 }).map((_, idx) => {
-                          const angle = (idx * 360) / 7 + (idx % 2 === 0 ? 12 : -10);
-                          const rad = (angle * Math.PI) / 180;
-                          const dist = 26 + (idx % 3) * 10;
-                          const color = fx.sparkleColors![idx % fx.sparkleColors!.length];
-                          return (
-                            <motion.span
-                              key={idx}
-                              initial={{ x: 0, y: 0, scale: 0.4, opacity: 1 }}
-                              animate={{
-                                x: Math.cos(rad) * dist,
-                                y: Math.sin(rad) * dist,
-                                scale: 0,
-                                opacity: 0,
-                                rotate: angle + 90,
-                              }}
-                              transition={{ duration: 0.62, ease: 'easeOut' }}
-                              className="absolute w-2.5 h-2.5 rounded-full"
-                              style={{ background: color }}
-                            />
-                          );
-                        })}
-
-                      <motion.div
-                        initial={{ y: 0, opacity: 1, scale: 0.8 }}
-                        animate={{ y: -38, opacity: 0, scale: 1.05 }}
-                        transition={{ duration: 0.92, ease: 'easeOut' }}
-                        className="flex flex-col items-center gap-0.5 whitespace-nowrap"
-                      >
-                        {fx.isNewBest && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9.5px] font-black shadow-sm">
-                            Рекорд!
-                          </span>
-                        )}
-                        {fx.isCrit && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-white text-[9px] font-black shadow-sm">
-                            Крит!
-                          </span>
-                        )}
-                        {fx.coins !== undefined && fx.coins > 0 && (
-                          <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/95 text-[11px] font-extrabold text-amber-600 shadow-sm">
-                            +{fx.coins}
-                            <Coins className="w-2.5 h-2.5" />
-                          </span>
-                        )}
-                        {fx.diamonds !== undefined && fx.diamonds > 0 && (
-                          <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-violet-500 text-[10px] font-extrabold text-white shadow-sm">
-                            +{fx.diamonds}
-                            <Gem className="w-2.5 h-2.5" />
-                          </span>
-                        )}
-                        {fx.combo !== undefined && fx.combo >= 2 && (
-                          <span className="text-[10px] font-black text-rose-500 drop-shadow-sm">
-                            x{fx.combo}
-                          </span>
-                        )}
-                      </motion.div>
                     </div>
-                  ))}
+                  )}
                 </div>
               );
             }),
           )}
         </div>
+
+        {/* Isolated floating effects layer */}
+        <FloatingCellEffects
+          cellSize={cellSize}
+          minRow={bounds.minRow}
+          minCol={bounds.minCol}
+          gap={gap}
+          padding={padding}
+        />
       </div>
 
       {/* Tiny board-size status caption under tray */}
@@ -621,7 +631,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       </div>
     </main>
   );
-};
+});
+
+GameBoard.displayName = 'GameBoard';
 
 export function resolveSwipeDirection(dx: number, dy: number): EngineDirection {
   if (Math.abs(dx) >= Math.abs(dy)) {

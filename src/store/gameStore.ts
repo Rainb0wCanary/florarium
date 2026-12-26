@@ -41,7 +41,7 @@ import {
   loadGameBackupFromIdb,
   loadSyncMetaFromIdb,
   loadSyncMetaSync,
-  persistGameBackupToIdb,
+  persistBothToIdb,
   persistSyncMeta,
   type SyncMeta,
 } from '../storage/localDb';
@@ -189,19 +189,83 @@ function loadSavedState(): GameState {
   }
 }
 
-function persistState(state: GameState, updatedAt = Date.now()): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Storage quota or private mode fallback
-  }
-  persistGameBackupToIdb(state);
+let pendingLocalSave: { state: GameState; updatedAt: number } | null = null;
+let localSaveTimer: number | null = null;
+let idbSaveTimer: number | null = null;
+
+function writeLocalStorageNow(state: GameState, updatedAt: number): SyncMeta {
   const currentMeta = getOrCreateInitialMeta();
-  persistSyncMeta({
+  const nextMeta: SyncMeta = {
     ...currentMeta,
     localUpdatedAt: updatedAt,
-  });
+  };
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem('florarium_sync_meta_v1', JSON.stringify(nextMeta));
+    } catch {
+      // Storage quota or private mode fallback
+    }
+  }
+  return nextMeta;
+}
+
+function flushLocalPersistence(): void {
+  if (localSaveTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(localSaveTimer);
+    localSaveTimer = null;
+  }
+  if (idbSaveTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(idbSaveTimer);
+    idbSaveTimer = null;
+  }
+  if (!pendingLocalSave) return;
+  const { state, updatedAt } = pendingLocalSave;
+  pendingLocalSave = null;
+  const meta = writeLocalStorageNow(state, updatedAt);
+  void persistBothToIdb(state, meta);
+}
+
+/** Immediate save for critical actions (import/reset/cloud sync). */
+function persistState(state: GameState, updatedAt = Date.now()): void {
+  pendingLocalSave = null;
+  if (localSaveTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(localSaveTimer);
+    localSaveTimer = null;
+  }
+  if (idbSaveTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(idbSaveTimer);
+    idbSaveTimer = null;
+  }
+  const meta = writeLocalStorageNow(state, updatedAt);
+  void persistBothToIdb(state, meta);
+}
+
+/** Debounced local save to keep rapid merge streaks silky at 60 fps. */
+function schedulePersistState(state: GameState, updatedAt = Date.now()): void {
+  if (typeof window === 'undefined') return;
+  pendingLocalSave = { state, updatedAt };
+
+  if (localSaveTimer !== null) {
+    window.clearTimeout(localSaveTimer);
+  }
+  localSaveTimer = window.setTimeout(() => {
+    localSaveTimer = null;
+    if (!pendingLocalSave) return;
+    writeLocalStorageNow(pendingLocalSave.state, pendingLocalSave.updatedAt);
+  }, 250);
+
+  if (idbSaveTimer !== null) {
+    window.clearTimeout(idbSaveTimer);
+  }
+  idbSaveTimer = window.setTimeout(() => {
+    idbSaveTimer = null;
+    if (!pendingLocalSave) return;
+    const { state: s, updatedAt: ts } = pendingLocalSave;
+    pendingLocalSave = null;
+    const meta = writeLocalStorageNow(s, ts);
+    void persistBothToIdb(s, meta);
+  }, 700);
 }
 
 export function applyThemeToDocument(themeId: ThemeId): void {
@@ -283,6 +347,7 @@ export const useGameStore = create<GameStore>((set, get) => {
   };
 
   const pushCurrentToCloud = async (updatedAtOverride?: number) => {
+    flushLocalPersistence();
     if (!isCloudConfigured()) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       set({ syncStatus: 'offline', syncError: null });
@@ -328,7 +393,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
   const commitState = (next: GameState) => {
     const prev = get().game;
-    persistState(next, Date.now());
+    schedulePersistState(next, Date.now());
     if (next.cosmetics.activeThemeId !== prev.cosmetics.activeThemeId) {
       applyThemeToDocument(next.cosmetics.activeThemeId);
     }
@@ -840,13 +905,21 @@ export const useGameStore = create<GameStore>((set, get) => {
         window.addEventListener('offline', () => {
           set({ syncStatus: 'offline' });
         });
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'hidden' && syncTimer !== null) {
+        const flushOnLeave = () => {
+          flushLocalPersistence();
+          if (syncTimer !== null) {
             window.clearTimeout(syncTimer);
             syncTimer = null;
             void pushCurrentToCloud();
           }
+        };
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') {
+            flushOnLeave();
+          }
         });
+        window.addEventListener('pagehide', flushOnLeave);
+        window.addEventListener('beforeunload', flushOnLeave);
       }
 
       await get().syncNow();

@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { memo, useEffect, useState } from 'react';
 import { Coins, Flame, Gem, Settings, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { COMBO_WINDOW_MS } from '../config/balance';
 import { useGameStore } from '../store/gameStore';
@@ -10,7 +9,7 @@ function formatCompact(num: number): string {
   return num.toLocaleString('ru-RU');
 }
 
-export const TopHud: React.FC = () => {
+export const TopHud: React.FC = memo(() => {
   const coins = useGameStore((s) => s.game.coins);
   const diamonds = useGameStore((s) => s.game.diamonds);
   const currentScore = useGameStore((s) => s.game.currentRecordScore);
@@ -22,37 +21,30 @@ export const TopHud: React.FC = () => {
   const toggleSound = useGameStore((s) => s.toggleSound);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
 
-  const [comboRatio, setComboRatio] = useState(0);
+  const [comboVisible, setComboVisible] = useState(false);
 
+  // Single timeout per merge — zero setInterval ticks during combos
   useEffect(() => {
     if (comboCount < 2 || lastMergeAt <= 0) {
-      setComboRatio(0);
+      setComboVisible(false);
       return;
     }
-
-    const update = () => {
-      const remaining = COMBO_WINDOW_MS - (Date.now() - lastMergeAt);
-      if (remaining <= 0) {
-        setComboRatio(0);
-        return false;
-      }
-      setComboRatio(Math.min(1, remaining / COMBO_WINDOW_MS));
-      return true;
-    };
-
-    if (!update()) return;
-    const timer = window.setInterval(() => {
-      if (!update()) {
-        window.clearInterval(timer);
-      }
-    }, 60);
-    return () => window.clearInterval(timer);
+    const remaining = COMBO_WINDOW_MS - (Date.now() - lastMergeAt);
+    if (remaining <= 0) {
+      setComboVisible(false);
+      return;
+    }
+    setComboVisible(true);
+    const timer = window.setTimeout(() => {
+      setComboVisible(false);
+    }, remaining);
+    return () => window.clearTimeout(timer);
   }, [comboCount, lastMergeAt]);
 
   const effectiveTarget = Math.max(target, bestScore, 100);
-  const progress = Math.min(100, (currentScore / effectiveTarget) * 100);
+  const scaleX = Math.min(1, Math.max(currentScore > 0 ? 0.04 : 0, currentScore / effectiveTarget));
   const isAtBest = currentScore > 0 && currentScore >= bestScore && bestScore >= target;
-  const showCombo = comboCount >= 2 && comboRatio > 0;
+  const showCombo = comboCount >= 2 && comboVisible;
 
   return (
     <header
@@ -112,7 +104,7 @@ export const TopHud: React.FC = () => {
         </div>
       </div>
 
-      {/* Row 2: Record progress bar */}
+      {/* Row 2: Record progress bar (GPU scaleX, zero layout thrashing) */}
       <div className="glass-panel rounded-2xl px-3.5 py-2.5">
         <div className="flex items-baseline justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2 min-w-0">
@@ -136,8 +128,9 @@ export const TopHud: React.FC = () => {
                 <Flame className="w-3 h-3 relative z-10" />
                 <span className="relative z-10 tabular-nums">×{comboCount}</span>
                 <span
-                  className="absolute inset-y-0 left-0 bg-white/30 pointer-events-none"
-                  style={{ width: `${comboRatio * 100}%` }}
+                  key={lastMergeAt}
+                  className="absolute inset-0 bg-white/30 pointer-events-none animate-combo-drain"
+                  style={{ animationDuration: `${COMBO_WINDOW_MS}ms` }}
                 />
               </div>
             )}
@@ -157,20 +150,22 @@ export const TopHud: React.FC = () => {
           aria-valuemin={0}
           aria-valuemax={effectiveTarget}
         >
-          <motion.div
-            className="relative h-full rounded-full shimmer-bar overflow-hidden"
-            initial={false}
-            animate={{ width: `${Math.max(currentScore > 0 ? 4 : 0, progress)}%` }}
-            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+          <div
+            className="relative h-full w-full rounded-full shimmer-bar overflow-hidden"
             style={{
+              transform: `scaleX(${scaleX})`,
+              transformOrigin: 'left center',
+              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
               background: isAtBest
                 ? 'linear-gradient(90deg, #F1BE62 0%, #EC8FB1 100%)'
                 : 'linear-gradient(90deg, var(--record-fill-start) 0%, var(--record-fill-end) 100%)',
-              boxShadow: isAtBest ? '0 0 12px rgba(241, 190, 98, 0.6)' : 'none',
+              boxShadow: isAtBest ? '0 0 12px rgba(241, 190, 98, 0.55)' : 'none',
             }}
           />
         </div>
       </div>
     </header>
   );
-};
+});
+
+TopHud.displayName = 'TopHud';

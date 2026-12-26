@@ -13,13 +13,17 @@ export interface SyncMeta {
   lastSyncedAt: number;
 }
 
+let cachedDbPromise: Promise<IDBDatabase | null> | null = null;
+
 function canUseIndexedDB(): boolean {
   return typeof indexedDB !== 'undefined' && indexedDB !== null;
 }
 
 function openDb(): Promise<IDBDatabase | null> {
   if (!canUseIndexedDB()) return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (cachedDbPromise) return cachedDbPromise;
+
+  cachedDbPromise = new Promise((resolve) => {
     try {
       const req = indexedDB.open(IDB_NAME, IDB_VERSION);
       req.onupgradeneeded = () => {
@@ -28,12 +32,32 @@ function openDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(IDB_STORE);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          cachedDbPromise = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          cachedDbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        cachedDbPromise = null;
+        resolve(null);
+      };
+      req.onblocked = () => {
+        cachedDbPromise = null;
+        resolve(null);
+      };
     } catch {
+      cachedDbPromise = null;
       resolve(null);
     }
   });
+
+  return cachedDbPromise;
 }
 
 async function idbGet<T>(key: string): Promise<T | null> {
@@ -45,15 +69,13 @@ async function idbGet<T>(key: string): Promise<T | null> {
       const store = tx.objectStore(IDB_STORE);
       const req = store.get(key);
       req.onsuccess = () => {
-        db.close();
         resolve((req.result as T | undefined) ?? null);
       };
       req.onerror = () => {
-        db.close();
         resolve(null);
       };
     } catch {
-      db.close();
+      cachedDbPromise = null;
       resolve(null);
     }
   });
@@ -67,16 +89,32 @@ async function idbSet(key: string, value: unknown): Promise<void> {
       const tx = db.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
       store.put(value, key);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
     } catch {
-      db.close();
+      cachedDbPromise = null;
+      resolve();
+    }
+  });
+}
+
+/** Writes both save snapshot and sync metadata in a single IndexedDB transaction. */
+export async function persistBothToIdb(
+  state: GameState,
+  meta: SyncMeta,
+): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      store.put(state, IDB_SAVE_KEY);
+      store.put(meta, IDB_META_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      cachedDbPromise = null;
       resolve();
     }
   });

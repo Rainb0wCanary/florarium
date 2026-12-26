@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Gem, Move, Trash2, X } from 'lucide-react';
 import { ItemArtwork } from '../assets/svg/ItemArtwork';
 import { getPocketUnlockCost } from '../config/balance';
@@ -6,14 +6,12 @@ import { useGameStore } from '../store/gameStore';
 
 interface EdgeControlsProps {
   isDragging: boolean;
-  hoveredDropZone: string | null;
   isClickSuppressed: () => boolean;
   onPocketPointerDown: (e: React.PointerEvent, slotIndex: number) => void;
 }
 
-export const EdgeControls: React.FC<EdgeControlsProps> = ({
+export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
   isDragging,
-  hoveredDropZone,
   isClickSuppressed,
   onPocketPointerDown,
 }) => {
@@ -32,7 +30,6 @@ export const EdgeControls: React.FC<EdgeControlsProps> = ({
   const requestDelete = useGameStore((s) => s.requestDelete);
 
   const hasSelectedItem = selectedCellKey !== null || selectedPocketIndex !== null;
-  const isDeleteHot = hoveredDropZone === 'delete';
 
   const handlePocketTap = (slotIndex: number) => {
     if (isClickSuppressed()) return;
@@ -95,7 +92,6 @@ export const EdgeControls: React.FC<EdgeControlsProps> = ({
       <div className="flex items-center gap-2">
         {pockets.map((slot, idx) => {
           const cost = getPocketUnlockCost(idx);
-          const isHot = hoveredDropZone === `pocket:${idx}`;
           const isSelected = selectedPocketIndex === idx;
           const canAfford = diamonds >= cost;
 
@@ -114,14 +110,13 @@ export const EdgeControls: React.FC<EdgeControlsProps> = ({
                 slot.unlocked ? 'glass-panel' : 'border border-dashed'
               }`}
               style={{
-                borderColor: isHot || isSelected
+                borderColor: isSelected
                   ? 'var(--accent-primary)'
                   : slot.unlocked
                     ? 'var(--surface-border)'
                     : 'var(--cell-locked-border)',
                 background: !slot.unlocked ? 'var(--cell-locked-bg)' : undefined,
-                transform: isHot ? 'scale(1.08)' : isSelected ? 'scale(1.05)' : undefined,
-                boxShadow: isHot ? '0 0 0 3px var(--accent-primary-soft)' : undefined,
+                transform: isSelected ? 'scale(1.05)' : undefined,
                 touchAction: slot.unlocked && slot.item ? 'none' : 'manipulation',
               }}
               aria-label={
@@ -203,38 +198,30 @@ export const EdgeControls: React.FC<EdgeControlsProps> = ({
         onClick={handleDeleteClick}
         className="w-[54px] h-[54px] rounded-2xl flex flex-col items-center justify-center gap-0.5 press-scale transition-all glass-panel"
         style={{
-          borderColor:
-            isDeleteHot || hasSelectedItem
-              ? 'var(--accent-danger)'
-              : 'var(--surface-border)',
-          background: isDeleteHot
-            ? 'rgba(201, 86, 106, 0.22)'
-            : hasSelectedItem
-              ? 'rgba(201, 86, 106, 0.12)'
-              : undefined,
-          transform: isDeleteHot ? 'scale(1.1)' : isDragging ? 'scale(1.03)' : undefined,
-          boxShadow: isDeleteHot
-            ? '0 0 0 4px rgba(201, 86, 106, 0.22)'
+          borderColor: hasSelectedItem
+            ? 'var(--accent-danger)'
+            : 'var(--surface-border)',
+          background: hasSelectedItem
+            ? 'rgba(201, 86, 106, 0.12)'
             : undefined,
+          transform: isDragging ? 'scale(1.03)' : undefined,
         }}
         aria-label="Удалить элемент"
       >
         <Trash2
           className="w-5 h-5 pointer-events-none"
           style={{
-            color:
-              isDeleteHot || hasSelectedItem
-                ? 'var(--accent-danger)'
-                : 'var(--text-secondary)',
+            color: hasSelectedItem
+              ? 'var(--accent-danger)'
+              : 'var(--text-secondary)',
           }}
         />
         <span
           className="text-[9px] font-bold leading-none pointer-events-none"
           style={{
-            color:
-              isDeleteHot || hasSelectedItem
-                ? 'var(--accent-danger)'
-                : 'var(--text-muted)',
+            color: hasSelectedItem
+              ? 'var(--accent-danger)'
+              : 'var(--text-muted)',
           }}
         >
           Убрать
@@ -242,4 +229,6 @@ export const EdgeControls: React.FC<EdgeControlsProps> = ({
       </button>
     </div>
   );
-};
+});
+
+EdgeControls.displayName = 'EdgeControls';
