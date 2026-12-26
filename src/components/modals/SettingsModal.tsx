@@ -432,6 +432,13 @@ export const SettingsModal: React.FC = () => {
               </button>
             </div>
           )}
+
+          <p
+            className="text-center text-[11px] font-semibold pt-1 pb-0.5 tabular-nums select-none"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Флорариум v{__APP_VERSION__} ({__BUILD_HASH__})
+          </p>
         </div>
       </section>
     </div>
