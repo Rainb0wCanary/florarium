@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getDiscoveryDiamonds, getMergeCoins, getMergeScore } from '../../config/balance';
+import {
+  getComboMilestoneDiamonds,
+  getDiscoveryDiamonds,
+  getHighTierMergeDiamonds,
+  getMergeCoins,
+  getMergeScore,
+} from '../../config/balance';
 import { getItemDisplayName, getRankInfo } from '../../config/branches';
 import {
   executeBoardInteraction,
@@ -91,5 +97,27 @@ describe('merge engine', () => {
     expect(high.rankIndex).toBe(7);
     expect(high.rankName).toContain('Сияющий');
     expect(getItemDisplayName('sakura', 13)).toContain('Пастельный');
+  });
+
+  it('awards bonus diamonds on high-tier merges and combo milestones', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      diamonds: 0,
+      discoveredItems: { 'sakura:5': true },
+      comboCount: 4,
+      lastMergeAt: 1000,
+      items: {
+        '0,0': { id: 'a', branchId: 'sakura', tier: 4 },
+        '0,1': { id: 'b', branchId: 'sakura', tier: 4 },
+      },
+    };
+
+    const res = executeBoardInteraction(state, '0,0', '0,1', 2000);
+    expect(res.ok).toBe(true);
+    const expectedBonus = getHighTierMergeDiamonds(5) + getComboMilestoneDiamonds(5);
+    expect(expectedBonus).toBe(2); // +1 for tier 5, +1 for combo x5
+    expect(res.event?.bonusDiamonds).toBe(expectedBonus);
+    expect(res.state.diamonds).toBe(expectedBonus);
   });
 });

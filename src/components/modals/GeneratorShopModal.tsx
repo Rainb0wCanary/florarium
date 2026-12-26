@@ -1,9 +1,12 @@
 import React from 'react';
-import { Coins, Lock, Sparkles, TrendingUp, X } from 'lucide-react';
+import { Coins, Gem, Lock, Sparkles, TrendingUp, X } from 'lucide-react';
 import { GeneratorArtwork } from '../../assets/svg/GeneratorArtwork';
 import {
   BONUS_CELLS_PER_GENERATOR,
+  DIAMOND_EXCHANGE_AMOUNT,
+  GENERATOR_PURCHASE_BONUS_DIAMONDS,
   getCritChanceForLevel,
+  getDiamondExchangeCost,
   getMinTierForLevel,
 } from '../../config/balance';
 import { getBranchByIndex } from '../../config/branches';
@@ -19,9 +22,16 @@ export const GeneratorShopModal: React.FC = () => {
   const game = useGameStore((s) => s.game);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const buyNewGenerator = useGameStore((s) => s.buyNewGenerator);
+  const exchangeDiamonds = useGameStore((s) => s.exchangeDiamonds);
   const upgradeCrit = useGameStore((s) => s.upgradeCrit);
   const upgradeMinTier = useGameStore((s) => s.upgradeMinTier);
   const isDark = getThemeDefinition(game.cosmetics.activeThemeId).isDark;
+
+  const exchangeCost = getDiamondExchangeCost(
+    game.unlockedBranchIndices.length,
+    game.stats.purchasedCellsCount,
+  );
+  const canExchange = game.coins >= exchangeCost;
 
   const nextIdx = getNextAvailableBranchIndex(game);
   const showUpTo = Math.max(7, nextIdx + 1);
@@ -43,7 +53,7 @@ export const GeneratorShopModal: React.FC = () => {
               Генераторы
             </h2>
             <p className="text-[12px] font-semibold mt-1" style={{ color: 'var(--text-secondary)' }}>
-              Каждый новый дарит +{BONUS_CELLS_PER_GENERATOR} свободные клетки на поле
+              Новый генератор дарит +{BONUS_CELLS_PER_GENERATOR} клетки и +{GENERATOR_PURCHASE_BONUS_DIAMONDS} 💎
             </p>
           </div>
           <button
@@ -58,6 +68,46 @@ export const GeneratorShopModal: React.FC = () => {
         </div>
 
         <div className="sheet-scroll flex-1 p-4 flex flex-col gap-3">
+          {/* Coin-to-Diamond exchange card */}
+          <div
+            className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+            style={{
+              background: 'var(--cell-open-bg)',
+              borderColor: canExchange ? 'var(--accent-secondary)' : 'var(--tray-border)',
+            }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                style={{
+                  background: 'var(--card-inner-bg)',
+                  borderColor: 'var(--tray-border)',
+                }}
+              >
+                <Gem className="w-5 h-5" style={{ color: 'var(--accent-secondary)' }} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-[14px] font-extrabold leading-tight">
+                  Обмен монет на алмазы
+                </h3>
+                <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  Получить +{DIAMOND_EXCHANGE_AMOUNT} 💎 для расширения поля
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={!canExchange}
+              onClick={exchangeDiamonds}
+              className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+              style={{ background: 'var(--accent-secondary)' }}
+            >
+              <Coins className="w-3.5 h-3.5" />
+              <span className="tabular-nums">{exchangeCost.toLocaleString('ru-RU')}</span>
+            </button>
+          </div>
+
           {branchIndices.map((idx) => {
             const branch = getBranchByIndex(idx);
             const status = getGeneratorUnlockStatus(game, idx);

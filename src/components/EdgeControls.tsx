@@ -5,15 +5,11 @@ import { getPocketUnlockCost } from '../config/balance';
 import { useGameStore } from '../store/gameStore';
 
 interface EdgeControlsProps {
-  isDragging: boolean;
   isClickSuppressed: () => boolean;
-  onPocketPointerDown: (e: React.PointerEvent, slotIndex: number) => void;
 }
 
 export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
-  isDragging,
   isClickSuppressed,
-  onPocketPointerDown,
 }) => {
   const pockets = useGameStore((s) => s.game.pockets);
   const diamonds = useGameStore((s) => s.game.diamonds);
@@ -45,6 +41,11 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
     }
     if (slot.item) {
       setSelectedPocketIndex(selectedPocketIndex === slotIndex ? null : slotIndex);
+    } else {
+      useGameStore.getState().pushToast(
+        'Резерв: выберите предмет на поле и нажмите сюда, чтобы временно убрать его',
+        'info',
+      );
     }
   };
 
@@ -56,7 +57,7 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
       requestDelete({ kind: 'pocket', slotIndex: selectedPocketIndex });
     } else {
       useGameStore.getState().pushToast(
-        'Выберите предмет или перетащите его на корзину',
+        'Выберите предмет на поле и нажмите «Убрать»',
         'info',
       );
     }
@@ -101,11 +102,6 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
               type="button"
               data-drop-pocket={idx}
               onClick={() => handlePocketTap(idx)}
-              onPointerDown={(e) => {
-                if (slot.unlocked && slot.item) {
-                  onPocketPointerDown(e, idx);
-                }
-              }}
               className={`relative w-[54px] h-[54px] rounded-2xl flex flex-col items-center justify-center press-scale transition-transform ${
                 slot.unlocked ? 'glass-panel' : 'border border-dashed'
               }`}
@@ -117,7 +113,7 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
                     : 'var(--cell-locked-border)',
                 background: !slot.unlocked ? 'var(--cell-locked-bg)' : undefined,
                 transform: isSelected ? 'scale(1.05)' : undefined,
-                touchAction: slot.unlocked && slot.item ? 'none' : 'manipulation',
+                touchAction: 'manipulation',
               }}
               aria-label={
                 slot.unlocked
@@ -204,7 +200,6 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
           background: hasSelectedItem
             ? 'rgba(201, 86, 106, 0.12)'
             : undefined,
-          transform: isDragging ? 'scale(1.03)' : undefined,
         }}
         aria-label="Удалить элемент"
       >

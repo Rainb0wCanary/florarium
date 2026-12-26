@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { getGeneratorCost } from '../../config/balance';
+import {
+  DIAMOND_EXCHANGE_AMOUNT,
+  GENERATOR_PURCHASE_BONUS_DIAMONDS,
+  getDiamondExchangeCost,
+  getGeneratorCost,
+} from '../../config/balance';
 import { getBranchByIndex } from '../../config/branches';
 import { deleteBoardItem } from '../deletion';
 import {
   activateGenerator,
   buyGenerator,
+  exchangeCoinsForDiamonds,
   moveGenerator,
   placePendingGenerator,
   upgradeGeneratorCrit,
@@ -32,43 +38,72 @@ describe('generator engine', () => {
     expect(delAttempt.reason).toBe('CANNOT_DELETE_GENERATOR');
   });
 
-  it('fills all empty unlocked cells on tap, supports crit spawn, and handles full board', () => {
-    const placed = placePendingGenerator(createInitialState(), '0,0').state;
-    let call = 0;
-    const rng = () => (call++ === 2 ? 0.01 : 0.99); // 3rd spawned item is a crit
+  it('spawns exactly 1 item per tap in the closest empty cell, supports crit spawn, and handles full board', () => {
+    let state = placePendingGenerator(createInitialState(), '0,0').state;
 
-    const act = activateGenerator(placed, 'gen_sakura', rng, 1000);
-    expect(act.ok).toBe(true);
-    expect(act.event?.boardFull).toBe(false);
-    expect(act.event?.spawned).toHaveLength(5); // 6 cells minus 1 generator
-    expect(act.event?.spawned.filter((s) => s.isCrit)).toHaveLength(1);
-    expect(act.event?.spawned[2].item.tier).toBe(2);
+    // 1st tap: normal spawn
+    const tap1 = activateGenerator(state, 'gen_sakura', () => 0.99, 1000);
+    expect(tap1.ok).toBe(true);
+    expect(tap1.event?.boardFull).toBe(false);
+    expect(tap1.event?.spawned).toHaveLength(1);
+    expect(tap1.event?.spawned[0].isCrit).toBe(false);
+    expect(tap1.event?.spawned[0].item.tier).toBe(1);
+    state = tap1.state;
 
-    // Tapping again on full board should report boardFull cleanly
-    const full = activateGenerator(act.state, 'gen_sakura', () => 0.99, 2000);
+    // 2nd tap: crit spawn
+    const tap2 = activateGenerator(state, 'gen_sakura', () => 0.01, 1100);
+    expect(tap2.ok).toBe(true);
+    expect(tap2.event?.spawned).toHaveLength(1);
+    expect(tap2.event?.spawned[0].isCrit).toBe(true);
+    expect(tap2.event?.spawned[0].item.tier).toBe(2);
+    state = tap2.state;
+
+    // Remaining 3 empty cells (6 cells minus 1 generator minus 2 spawned = 3)
+    for (let i = 0; i < 3; i++) {
+      const nextTap = activateGenerator(state, 'gen_sakura', () => 0.99, 1200 + i * 100);
+      expect(nextTap.event?.boardFull).toBe(false);
+      expect(nextTap.event?.spawned).toHaveLength(1);
+      state = nextTap.state;
+    }
+
+    // 6th tap on full board should report boardFull cleanly
+    const full = activateGenerator(state, 'gen_sakura', () => 0.99, 2000);
     expect(full.ok).toBe(true);
     expect(full.event?.boardFull).toBe(true);
     expect(full.event?.spawned).toHaveLength(0);
   });
 
-  it('buys new generators including procedural branches (index >= 8) and grants 2 bonus cells', () => {
+  it('buys new generators including procedural branches (index >= 8), grants 2 bonus cells + bonus diamonds, and exchanges coins for diamonds', () => {
     let state = placePendingGenerator(createInitialState(), '0,0').state;
+    const startDiamonds = state.diamonds;
     state = {
       ...state,
-      coins: 1500000,
+      coins: 2500000,
       highestTierByBranch: { sakura: 6 },
     };
 
     const buyMint = buyGenerator(state, 1);
     expect(buyMint.ok).toBe(true);
     expect(buyMint.event?.bonusCellsAdded).toHaveLength(2);
+    expect(buyMint.event?.bonusDiamonds).toBe(GENERATOR_PURCHASE_BONUS_DIAMONDS);
     expect(buyMint.state.unlockedCells).toHaveLength(8);
+    expect(buyMint.state.diamonds).toBe(startDiamonds + GENERATOR_PURCHASE_BONUS_DIAMONDS);
     expect(buyMint.state.pendingGeneratorBranchId).toBe('mint');
-    expect(buyMint.state.coins).toBe(1500000 - getGeneratorCost(1));
+    expect(buyMint.state.coins).toBe(2500000 - getGeneratorCost(1));
+
+    // Exchange coins for diamonds
+    const exchangeCost = getDiamondExchangeCost(
+      buyMint.state.unlockedBranchIndices.length,
+      buyMint.state.stats.purchasedCellsCount,
+    );
+    const exchanged = exchangeCoinsForDiamonds(buyMint.state);
+    expect(exchanged.ok).toBe(true);
+    expect(exchanged.event?.coinsSpent).toBe(exchangeCost);
+    expect(exchanged.state.diamonds).toBe(buyMint.state.diamonds + DIAMOND_EXCHANGE_AMOUNT);
 
     // Setup procedural branch #8 purchase
     const placedAll = {
-      ...buyMint.state,
+      ...exchanged.state,
       pendingGeneratorBranchId: null,
       unlockedBranchIndices: [0, 1, 2, 3, 4, 5, 6, 7],
       highestTierByBranch: { forest: 12 },

@@ -110,7 +110,10 @@ export type AchievementCategory =
   | 'architect'
   | 'pure_play'
   | 'merge_master'
-  | 'rhythm';
+  | 'rhythm'
+  | 'high_tier'
+  | 'upgrades'
+  | 'cell_buyer';
 
 export interface AchievementReward {
   diamonds: number;

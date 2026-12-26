@@ -41,6 +41,7 @@ export interface PocketInteractionEvent {
   cellKey: CellKey;
   mergedItem?: ItemInstance;
   coinsEarned?: number;
+  bonusDiamonds?: number;
   scoreEarned?: number;
   comboCount?: number;
   newBest?: boolean;
@@ -100,6 +101,7 @@ export function moveBoardItemToPocket(
         cellKey,
         mergedItem: outcome.mergedItem,
         coinsEarned: outcome.coinsEarned,
+        bonusDiamonds: outcome.bonusDiamonds,
         scoreEarned: outcome.scoreEarned,
         comboCount: outcome.comboCount,
         newBest: outcome.newBest,
@@ -177,6 +179,7 @@ export function movePocketItemToBoard(
         cellKey: targetCellKey,
         mergedItem: outcome.mergedItem,
         coinsEarned: outcome.coinsEarned,
+        bonusDiamonds: outcome.bonusDiamonds,
         scoreEarned: outcome.scoreEarned,
         comboCount: outcome.comboCount,
         newBest: outcome.newBest,

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, Gem, Trophy, X } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Check, Gem, Sparkles, Trophy, X } from 'lucide-react';
 import {
   ACHIEVEMENTS,
   ACHIEVEMENT_CATEGORY_LABELS,
@@ -9,12 +9,15 @@ import {
   isAchievementCompleted,
 } from '../../engine/achievements';
 import { useGameStore } from '../../store/gameStore';
-import type { AchievementCategory } from '../../types/game';
+import type { AchievementCategory, AchievementDefinition } from '../../types/game';
 
 const CATEGORIES: AchievementCategory[] = [
   'discoverer',
   'collector',
   'architect',
+  'cell_buyer',
+  'high_tier',
+  'upgrades',
   'pure_play',
   'merge_master',
   'rhythm',
@@ -24,6 +27,112 @@ export const AchievementsModal: React.FC = () => {
   const game = useGameStore((s) => s.game);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const claimAchievement = useGameStore((s) => s.claimAchievement);
+  const claimAllAchievements = useGameStore((s) => s.claimAllAchievements);
+
+  const { claimableList, claimableTotalDiamonds, claimedCount } = useMemo(() => {
+    const claimable: AchievementDefinition[] = [];
+    let totalDiamonds = 0;
+    let claimed = 0;
+    for (const ach of ACHIEVEMENTS) {
+      if (game.claimedAchievements[ach.id]) {
+        claimed += 1;
+      } else if (isAchievementCompleted(game, ach)) {
+        claimable.push(ach);
+        totalDiamonds += ach.reward.diamonds;
+      }
+    }
+    return {
+      claimableList: claimable,
+      claimableTotalDiamonds: totalDiamonds,
+      claimedCount: claimed,
+    };
+  }, [game]);
+
+  const renderCard = (ach: AchievementDefinition, currentVal: number) => {
+    const completed = isAchievementCompleted(game, ach);
+    const claimed = Boolean(game.claimedAchievements[ach.id]);
+    const pct = Math.min(100, (currentVal / ach.target) * 100);
+
+    return (
+      <div
+        key={ach.id}
+        className="rounded-[20px] p-3 border flex flex-col gap-2"
+        style={{
+          background:
+            completed && !claimed
+              ? 'rgba(241, 190, 98, 0.14)'
+              : 'var(--cell-open-bg)',
+          borderColor:
+            completed && !claimed
+              ? 'rgba(213, 155, 58, 0.55)'
+              : 'var(--tray-border)',
+          opacity: claimed ? 0.72 : 1,
+        }}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h4 className="text-[14px] font-extrabold leading-tight">
+              {ach.title}
+            </h4>
+            <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+              {ach.description}
+            </p>
+            {ach.reward.label && (
+              <p className="text-[11px] font-bold mt-0.5" style={{ color: 'var(--accent-secondary)' }}>
+                Бонус: {ach.reward.label}
+              </p>
+            )}
+          </div>
+
+          {claimed ? (
+            <span
+              className="shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1"
+              style={{ background: 'rgba(66, 158, 134, 0.14)', color: 'var(--accent-mint)' }}
+            >
+              <Check className="w-3.5 h-3.5" />
+              Получено
+            </span>
+          ) : completed ? (
+            <button
+              type="button"
+              onClick={() => claimAchievement(ach.id)}
+              className="press-scale shrink-0 px-3 py-1.5 rounded-full text-[12px] font-extrabold text-white flex items-center gap-1 shadow-sm"
+              style={{ background: 'var(--accent-gold)' }}
+            >
+              <span>Забрать</span>
+              <span>+{ach.reward.diamonds}</span>
+              <Gem className="w-3 h-3" />
+            </button>
+          ) : (
+            <span className="shrink-0 text-[12px] font-extrabold flex items-center gap-0.5" style={{ color: 'var(--accent-secondary)' }}>
+              +{ach.reward.diamonds}
+              <Gem className="w-3.5 h-3.5" />
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div
+            className="flex-1 h-2 rounded-full overflow-hidden"
+            style={{ background: 'var(--record-track)' }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${pct}%`,
+                background: completed
+                  ? 'var(--accent-gold)'
+                  : 'var(--accent-primary)',
+              }}
+            />
+          </div>
+          <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: 'var(--text-muted)' }}>
+            {Math.min(currentVal, ach.target).toLocaleString('ru-RU')} / {ach.target.toLocaleString('ru-RU')}
+          </span>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div
@@ -40,9 +149,11 @@ export const AchievementsModal: React.FC = () => {
             <h2 className="font-display text-[26px] font-bold leading-none">
               Достижения
             </h2>
-            <p className="text-[12px] font-semibold mt-1 flex items-center gap-1" style={{ color: 'var(--text-secondary)' }}>
+            <p className="text-[12px] font-semibold mt-1 flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
               <Trophy className="w-3.5 h-3.5" style={{ color: 'var(--accent-gold)' }} />
-              <span>Абсолютный рекорд: {game.bestRecordScore.toLocaleString('ru-RU')} очк.</span>
+              <span>
+                {claimedCount} / {ACHIEVEMENTS.length} · Рекорд: {game.bestRecordScore.toLocaleString('ru-RU')}
+              </span>
             </p>
           </div>
           <button
@@ -57,99 +168,60 @@ export const AchievementsModal: React.FC = () => {
         </div>
 
         <div className="sheet-scroll flex-1 p-4 flex flex-col gap-4">
+          {/* Ready-to-claim achievements pinned to the very top */}
+          {claimableList.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between px-1">
+                <h3
+                  className="text-[13px] font-extrabold flex items-center gap-1.5"
+                  style={{ color: 'var(--accent-gold)' }}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Готово к получению ({claimableList.length})</span>
+                </h3>
+                {claimableList.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={claimAllAchievements}
+                    className="press-scale px-2.5 py-1 rounded-full text-[11px] font-extrabold text-white flex items-center gap-1 shadow-sm"
+                    style={{ background: 'var(--accent-gold)' }}
+                  >
+                    <span>Забрать все</span>
+                    <span>+{claimableTotalDiamonds}</span>
+                    <Gem className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {claimableList.map((ach) =>
+                renderCard(ach, getAchievementCurrentValue(game, ach.category)),
+              )}
+            </div>
+          )}
+
+          {/* Remaining achievements grouped by category (in-progress first, claimed at bottom) */}
           {CATEGORIES.map((category) => {
-            const list = ACHIEVEMENTS.filter((a) => a.category === category);
             const currentVal = getAchievementCurrentValue(game, category);
+            const list = ACHIEVEMENTS.filter(
+              (a) =>
+                a.category === category &&
+                !(isAchievementCompleted(game, a) && !game.claimedAchievements[a.id]),
+            ).sort((a, b) => {
+              const aClaimed = game.claimedAchievements[a.id] ? 1 : 0;
+              const bClaimed = game.claimedAchievements[b.id] ? 1 : 0;
+              if (aClaimed !== bClaimed) return aClaimed - bClaimed;
+              return a.target - b.target;
+            });
+
+            if (list.length === 0) return null;
+
             return (
               <div key={category} className="flex flex-col gap-2">
                 <h3 className="text-[13px] font-extrabold px-1" style={{ color: 'var(--text-secondary)' }}>
                   {ACHIEVEMENT_CATEGORY_LABELS[category]}
                 </h3>
 
-                {list.map((ach) => {
-                  const completed = isAchievementCompleted(game, ach);
-                  const claimed = Boolean(game.claimedAchievements[ach.id]);
-                  const pct = Math.min(100, (currentVal / ach.target) * 100);
-
-                  return (
-                    <div
-                      key={ach.id}
-                      className="rounded-[20px] p-3 border flex flex-col gap-2"
-                      style={{
-                        background:
-                          completed && !claimed
-                            ? 'rgba(241, 190, 98, 0.14)'
-                            : 'var(--cell-open-bg)',
-                        borderColor:
-                          completed && !claimed
-                            ? 'rgba(213, 155, 58, 0.55)'
-                            : 'var(--tray-border)',
-                      }}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h4 className="text-[14px] font-extrabold leading-tight">
-                            {ach.title}
-                          </h4>
-                          <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            {ach.description}
-                          </p>
-                          {ach.reward.label && (
-                            <p className="text-[11px] font-bold mt-0.5" style={{ color: 'var(--accent-secondary)' }}>
-                              Бонус: {ach.reward.label}
-                            </p>
-                          )}
-                        </div>
-
-                        {claimed ? (
-                          <span
-                            className="shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1"
-                            style={{ background: 'rgba(66, 158, 134, 0.14)', color: 'var(--accent-mint)' }}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            Получено
-                          </span>
-                        ) : completed ? (
-                          <button
-                            type="button"
-                            onClick={() => claimAchievement(ach.id)}
-                            className="press-scale shrink-0 px-3 py-1.5 rounded-full text-[12px] font-extrabold text-white flex items-center gap-1 shadow-sm"
-                            style={{ background: 'var(--accent-gold)' }}
-                          >
-                            <span>Забрать</span>
-                            <span>+{ach.reward.diamonds}</span>
-                            <Gem className="w-3 h-3" />
-                          </button>
-                        ) : (
-                          <span className="shrink-0 text-[12px] font-extrabold flex items-center gap-0.5" style={{ color: 'var(--accent-secondary)' }}>
-                            +{ach.reward.diamonds}
-                            <Gem className="w-3.5 h-3.5" />
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="flex-1 h-2 rounded-full overflow-hidden"
-                          style={{ background: 'var(--record-track)' }}
-                        >
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{
-                              width: `${pct}%`,
-                              background: completed
-                                ? 'var(--accent-gold)'
-                                : 'var(--accent-primary)',
-                            }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: 'var(--text-muted)' }}>
-                          {Math.min(currentVal, ach.target).toLocaleString('ru-RU')} / {ach.target.toLocaleString('ru-RU')}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+                {list.map((ach) => renderCard(ach, currentVal))}
               </div>
             );
           })}

@@ -1,9 +1,12 @@
 import {
   BONUS_CELLS_PER_GENERATOR,
   CRIT_CHANCE_LEVELS,
+  DIAMOND_EXCHANGE_AMOUNT,
+  GENERATOR_PURCHASE_BONUS_DIAMONDS,
   MIN_TIER_LEVELS,
   getCritChanceForLevel,
   getCritUpgradeCost,
+  getDiamondExchangeCost,
   getGeneratorCost,
   getGeneratorUnlockTierReq,
   getMinTierForLevel,
@@ -141,51 +144,46 @@ export function activateGenerator(
     return a.localeCompare(b);
   });
 
+  // Spawn exactly 1 item in the closest empty unlocked cell to the generator
+  const targetCell = orderedCells[0];
   const critChance = getCritChanceForLevel(gen.critLevel);
   const minTier = getMinTierForLevel(gen.minTierLevel);
 
-  let nextState: GameState = {
-    ...state,
-    items: { ...state.items },
+  const isCrit = rng() < critChance;
+  const tier = isCrit ? minTier + 1 : minTier;
+  const { id, nextCounter } = allocateItemId(state);
+  const item: ItemInstance = {
+    id,
+    branchId: gen.branchId,
+    tier,
+    createdAt: now,
   };
-  const spawned: SpawnedEntry[] = [];
 
-  for (const cellKey of orderedCells) {
-    const isCrit = rng() < critChance;
-    const tier = isCrit ? minTier + 1 : minTier;
-    const { id, nextCounter } = allocateItemId(nextState);
-    const item: ItemInstance = {
-      id,
-      branchId: gen.branchId,
-      tier,
-      createdAt: now,
-    };
+  const withItem: GameState = {
+    ...state,
+    items: {
+      ...state.items,
+      [targetCell]: item,
+    },
+    nextIdCounter: nextCounter,
+  };
 
-    nextState = {
-      ...nextState,
-      items: {
-        ...nextState.items,
-        [cellKey]: item,
-      },
-      nextIdCounter: nextCounter,
-    };
+  const { state: nextState, discovery } = registerDiscovery(
+    withItem,
+    gen.branchId,
+    tier,
+    targetCell,
+  );
 
-    const { state: afterDisc, discovery } = registerDiscovery(
-      nextState,
-      gen.branchId,
-      tier,
-      cellKey,
-    );
-    nextState = afterDisc;
-
-    spawned.push({
-      cellKey,
+  const spawned: SpawnedEntry[] = [
+    {
+      cellKey: targetCell,
       item,
       isCrit,
-      distance: getCellDistance(gen.cellKey, cellKey),
+      distance: getCellDistance(gen.cellKey, targetCell),
       discovery,
-    });
-  }
+    },
+  ];
 
   return {
     ok: true,
@@ -281,6 +279,7 @@ export interface BuyGeneratorEvent {
   branchId: string;
   cost: number;
   bonusCellsAdded: CellKey[];
+  bonusDiamonds: number;
 }
 
 export function buyGenerator(
@@ -305,12 +304,14 @@ export function buyGenerator(
     state.unlockedCells,
     BONUS_CELLS_PER_GENERATOR,
   );
+  const bonusDiamonds = GENERATOR_PURCHASE_BONUS_DIAMONDS;
 
   return {
     ok: true,
     state: {
       ...state,
       coins: state.coins - status.cost,
+      diamonds: state.diamonds + bonusDiamonds,
       unlockedCells,
       unlockedBranchIndices: [...state.unlockedBranchIndices, branchIndex].sort(
         (a, b) => a - b,
@@ -322,6 +323,31 @@ export function buyGenerator(
       branchId: status.branchId,
       cost: status.cost,
       bonusCellsAdded: added,
+      bonusDiamonds,
+    },
+  };
+}
+
+export function exchangeCoinsForDiamonds(
+  state: GameState,
+): EngineResult<{ coinsSpent: number; diamondsGained: number }> {
+  const cost = getDiamondExchangeCost(
+    state.unlockedBranchIndices.length,
+    state.stats.purchasedCellsCount,
+  );
+  if (state.coins < cost) {
+    return { ok: false, reason: 'NOT_ENOUGH_COINS', state };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      coins: state.coins - cost,
+      diamonds: state.diamonds + DIAMOND_EXCHANGE_AMOUNT,
+    },
+    event: {
+      coinsSpent: cost,
+      diamondsGained: DIAMOND_EXCHANGE_AMOUNT,
     },
   };
 }

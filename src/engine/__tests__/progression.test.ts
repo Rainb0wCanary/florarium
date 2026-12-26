@@ -28,7 +28,7 @@ describe('achievements, pockets, and save serialization', () => {
 
     const u = unlockPocketSlot(state, 0);
     expect(u.ok).toBe(true);
-    expect(u.state.diamonds).toBe(15);
+    expect(u.state.diamonds).toBe(20);
 
     const stored = moveBoardItemToPocket(u.state, '0,0', 0);
     expect(stored.ok).toBe(true);
@@ -55,7 +55,7 @@ describe('achievements, pockets, and save serialization', () => {
 
     const claimed = claimAchievementReward(next, 'collector_2');
     expect(claimed.ok).toBe(true);
-    expect(claimed.state.diamonds).toBe(next.diamonds + 22);
+    expect(claimed.state.diamonds).toBe(next.diamonds + 24);
     expect(claimed.state.cosmetics.unlockedThemes).toContain('mint_cream');
 
     const doubleClaim = claimAchievementReward(claimed.state, 'collector_2');

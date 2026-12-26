@@ -23,6 +23,20 @@ export function getAchievementCurrentValue(
       return state.stats.totalMerges;
     case 'rhythm':
       return state.stats.maxCombo;
+    case 'high_tier': {
+      let maxTier = 0;
+      for (const tier of Object.values(state.highestTierByBranch)) {
+        if (tier > maxTier) maxTier = tier;
+      }
+      return maxTier;
+    }
+    case 'upgrades':
+      return state.generators.reduce(
+        (sum, g) => sum + g.critLevel + g.minTierLevel,
+        0,
+      );
+    case 'cell_buyer':
+      return state.stats.purchasedCellsCount;
   }
 }
 

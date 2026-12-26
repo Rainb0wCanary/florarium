@@ -13,7 +13,7 @@ import {
 } from '../engine/grid';
 import { canMergeItems, findMatchingCellKeys } from '../engine/merge';
 import { useGameStore } from '../store/gameStore';
-import type { CellKey, EngineDirection, ItemInstance } from '../types/game';
+import type { CellKey, EngineDirection } from '../types/game';
 
 const PARTICLE_VECTORS = [
   { x: '28px', y: '5px', rot: '102deg' },
@@ -105,24 +105,9 @@ const FloatingCellEffects: React.FC<{ cellSize: number; minRow: number; minCol: 
 
 FloatingCellEffects.displayName = 'FloatingCellEffects';
 
-export interface DragVisualState {
-  sourceKind: 'board' | 'pocket';
-  cellKey?: CellKey;
-  pocketIndex?: number;
-  item: ItemInstance;
-  initX: number;
-  initY: number;
-  pointerType: string;
-}
-
 interface GameBoardProps {
-  dragVisual: DragVisualState | null;
   isClickSuppressed: () => boolean;
-  onBoardItemPointerDown: (
-    e: React.PointerEvent,
-    cellKey: CellKey,
-    item: ItemInstance,
-  ) => void;
+  onBoardItemPointerDown: (e: React.PointerEvent, cellKey: CellKey) => void;
   onGeneratorPointerDown: (
     e: React.PointerEvent,
     generatorId: string,
@@ -131,7 +116,6 @@ interface GameBoardProps {
 }
 
 export const GameBoard: React.FC<GameBoardProps> = memo(({
-  dragVisual,
   isClickSuppressed,
   onBoardItemPointerDown,
   onGeneratorPointerDown,
@@ -196,8 +180,8 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
     return map;
   }, [game.generators]);
 
-  const gap = bounds.cols >= 8 || bounds.rows >= 8 ? 4 : 6;
-  const padding = bounds.cols >= 8 ? 8 : 12;
+  const gap = bounds.cols >= 7 || bounds.rows >= 7 ? 2 : 3;
+  const padding = bounds.cols >= 8 ? 6 : 8;
 
   const cellSize = useMemo(() => {
     const availW = boxSize.width - padding * 2 - (bounds.cols - 1) * gap;
@@ -208,18 +192,17 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
 
   // Which item is currently highlighted for matching pairs?
   const activeMatchItem = useMemo(() => {
-    if (dragVisual) return dragVisual.item;
     if (selectedCellKey) return game.items[selectedCellKey] ?? null;
     if (selectedPocketIndex !== null) {
       return game.pockets[selectedPocketIndex]?.item ?? null;
     }
     return null;
-  }, [dragVisual, selectedCellKey, selectedPocketIndex, game.items, game.pockets]);
+  }, [selectedCellKey, selectedPocketIndex, game.items, game.pockets]);
 
   const matchingKeys = useMemo(() => {
-    const exclude = dragVisual ? dragVisual.cellKey : selectedCellKey ?? undefined;
+    const exclude = selectedCellKey ?? undefined;
     return new Set<CellKey>(findMatchingCellKeys(game, activeMatchItem, exclude));
-  }, [game, activeMatchItem, dragVisual, selectedCellKey]);
+  }, [game, activeMatchItem, selectedCellKey]);
 
   const hasNoMoves = useMemo(() => {
     if (getEmptyUnlockedCells(game).length > 0) return false;
@@ -253,12 +236,12 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
       return 'Поставьте генератор на клетку';
     }
     if (game.generators.length > 0 && Object.keys(game.items).length === 0) {
-      return 'Нажмите на генератор, чтобы создать ростки';
+      return 'Нажмите на генератор, чтобы создать росток';
     }
     if (hasNoMoves) {
       return 'Нет пар — откройте клетку или уберите лишнее';
     }
-    return 'Перетаскивайте или нажимайте пары';
+    return 'Свайпайте элементы или нажимайте пары';
   }, [selectedItem, game.pendingGeneratorBranchId, game.generators.length, game.items, hasNoMoves]);
 
   const nextCellCost = getNextCellUnlockCost(game);
@@ -489,11 +472,6 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
               const generator = generatorByCell.get(cellKey);
               const isSelected = selectedCellKey === cellKey;
               const isMatch = matchingKeys.has(cellKey);
-              const isDraggedAway = Boolean(
-                dragVisual &&
-                dragVisual.sourceKind === 'board' &&
-                dragVisual.cellKey === cellKey,
-              );
               const isPlacementTarget =
                 (Boolean(game.pendingGeneratorBranchId) || isRelocatingConcreteGen) &&
                 !item &&
@@ -577,8 +555,8 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                   {item && !generator && (
                     <div
                       key={item.id}
-                      onPointerDown={(e) => onBoardItemPointerDown(e, cellKey, item)}
-                      className={`w-[82%] h-[82%] flex items-center justify-center cursor-grab active:cursor-grabbing ${
+                      onPointerDown={(e) => onBoardItemPointerDown(e, cellKey)}
+                      className={`w-[82%] h-[82%] flex items-center justify-center cursor-pointer ${
                         spawnDelay !== undefined
                           ? 'animate-item-spawn'
                           : isMergePop
@@ -588,9 +566,8 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                       style={{
                         touchAction: 'none',
                         animationDelay: spawnDelay !== undefined ? `${spawnDelay}ms` : undefined,
-                        transform: isDraggedAway ? 'scale(0.45)' : isSelected ? 'scale(1.08)' : undefined,
-                        opacity: isDraggedAway ? 0.28 : 1,
-                        transition: 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease',
+                        transform: isSelected ? 'scale(1.08)' : undefined,
+                        transition: 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     >
                       <ItemArtwork branchId={item.branchId} tier={item.tier} />

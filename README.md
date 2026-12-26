@@ -23,7 +23,7 @@
 
 ## Стек
 
-React 19, TypeScript, Vite 6, Tailwind CSS v4, Framer Motion, Zustand, `vite-plugin-pwa`, Vitest, Supabase (PostgreSQL RPC).
+React 19, TypeScript, Vite 6, Tailwind CSS v4, Zustand, `vite-plugin-pwa`, Vitest, Supabase (PostgreSQL RPC).
 
 ## Команды
 

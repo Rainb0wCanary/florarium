@@ -1,6 +1,8 @@
 import {
   COMBO_WINDOW_MS,
+  getComboMilestoneDiamonds,
   getDiscoveryDiamonds,
+  getHighTierMergeDiamonds,
   getMergeCoins,
   getMergeScore,
 } from '../config/balance';
@@ -81,6 +83,7 @@ export interface BoardInteractionEvent {
   toKey: CellKey;
   mergedItem?: ItemInstance;
   coinsEarned?: number;
+  bonusDiamonds?: number;
   scoreEarned?: number;
   comboCount?: number;
   newBest?: boolean;
@@ -89,7 +92,7 @@ export interface BoardInteractionEvent {
 
 /**
  * Applies a completed merge of two identical items onto `targetCellKey`,
- * updating coins, combo, record bar score, best score, stats, and discovery diamonds.
+ * updating coins, combo, record bar score, best score, stats, and discovery/bonus diamonds.
  * Note: NEVER resets currentRecordScore.
  */
 export function applyMergeOutcome(
@@ -102,6 +105,7 @@ export function applyMergeOutcome(
   state: GameState;
   mergedItem: ItemInstance;
   coinsEarned: number;
+  bonusDiamonds: number;
   scoreEarned: number;
   comboCount: number;
   newBest: boolean;
@@ -113,6 +117,8 @@ export function applyMergeOutcome(
 
   const coinsEarned = getMergeCoins(newTier, comboCount);
   const scoreEarned = getMergeScore(newTier, comboCount);
+  const bonusDiamonds =
+    getHighTierMergeDiamonds(newTier) + getComboMilestoneDiamonds(comboCount);
 
   const { id, nextCounter } = allocateItemId(baseState);
   const mergedItem: ItemInstance = {
@@ -133,6 +139,7 @@ export function applyMergeOutcome(
       [targetCellKey]: mergedItem,
     },
     coins: baseState.coins + coinsEarned,
+    diamonds: baseState.diamonds + bonusDiamonds,
     currentRecordScore: nextRecordScore,
     bestRecordScore,
     comboCount,
@@ -156,6 +163,7 @@ export function applyMergeOutcome(
     state: finalState,
     mergedItem,
     coinsEarned,
+    bonusDiamonds,
     scoreEarned,
     comboCount,
     newBest,
@@ -220,6 +228,7 @@ export function executeBoardInteraction(
         toKey,
         mergedItem: outcome.mergedItem,
         coinsEarned: outcome.coinsEarned,
+        bonusDiamonds: outcome.bonusDiamonds,
         scoreEarned: outcome.scoreEarned,
         comboCount: outcome.comboCount,
         newBest: outcome.newBest,

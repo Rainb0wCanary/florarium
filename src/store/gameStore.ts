@@ -10,11 +10,13 @@ import {
   createInitialState,
   deleteBoardItem,
   deletePocketItem,
+  exchangeCoinsForDiamonds,
   executeBoardInteraction,
   executeDirectionalSwipe,
   exportSaveString,
   getNewlyCompletedAchievements,
   importSaveString,
+  isAchievementCompleted,
   migrateSaveData,
   moveBoardItemToPocket,
   moveGenerator,
@@ -28,6 +30,7 @@ import {
   upgradeGeneratorCrit,
   upgradeGeneratorMinTier,
 } from '../engine';
+import { ACHIEVEMENTS } from '../config/achievements';
 import {
   chooseNewerState,
   generateProfileKey,
@@ -137,12 +140,14 @@ export interface GameStore {
   buyCell: (cellKey: CellKey) => boolean;
   confirmDelete: () => void;
   buyNewGenerator: (branchIndex: number) => boolean;
+  exchangeDiamonds: () => boolean;
   upgradeCrit: (generatorId: string) => void;
   upgradeMinTier: (generatorId: string) => void;
   unlockPocket: (slotIndex: number) => void;
   storeItemInPocket: (cellKey: CellKey, slotIndex: number) => boolean;
   movePocketToBoard: (slotIndex: number, targetCellKey: CellKey) => boolean;
   claimAchievement: (achievementId: string) => void;
+  claimAllAchievements: () => void;
   chooseTheme: (themeId: ThemeId) => void;
   chooseFrame: (frameId: FrameStyleId) => void;
   chooseSparkle: (sparkleId: SparkleStyleId) => void;
@@ -415,6 +420,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     comboCount?: number,
     newBest?: boolean,
     discovery?: { branchId: string; tier: number; diamondsAwarded: number } | null,
+    bonusDiamonds?: number,
   ) => {
     soundEngine.playMerge(comboCount ?? 1, mergedTier);
     set({ lastMergePopCell: cellKey });
@@ -424,11 +430,13 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
     }, 340);
 
+    const totalDiamonds = (discovery?.diamondsAwarded ?? 0) + (bonusDiamonds ?? 0);
+
     pushFloating({
       cellKey,
       kind: 'merge',
       coins: coinsEarned,
-      diamonds: discovery?.diamondsAwarded,
+      diamonds: totalDiamonds > 0 ? totalDiamonds : undefined,
       combo: comboCount && comboCount >= 2 ? comboCount : undefined,
       isNewBest: newBest,
       sparkleColors: getSparkleColors(next),
@@ -610,6 +618,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           res.event.comboCount,
           res.event.newBest,
           res.event.discovery,
+          res.event.bonusDiamonds,
         );
       } else {
         soundEngine.playSwap();
@@ -634,6 +643,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           res.event.comboCount,
           res.event.newBest,
           res.event.discovery,
+          res.event.bonusDiamonds,
         );
       } else {
         soundEngine.playSwap();
@@ -705,10 +715,26 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ activeModal: null });
       const branch = getBranchDefinition(res.event!.branchId);
       const added = res.event!.bonusCellsAdded.length;
+      const bonusDiamonds = res.event!.bonusDiamonds;
       pushToast(
-        `«${branch.shortName}» открыт! +${added} клетки в подарок — выберите место`,
+        `«${branch.shortName}» открыт! +${added} клетки и +${bonusDiamonds} 💎`,
         'success',
       );
+      return true;
+    },
+
+    exchangeDiamonds: () => {
+      soundEngine.unlock();
+      const res = exchangeCoinsForDiamonds(get().game);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'NOT_ENOUGH_COINS') {
+          pushToast('Недостаточно монет для обмена', 'info');
+        }
+        return false;
+      }
+      soundEngine.playDiscovery();
+      commitState(res.state);
+      pushToast(`Обмен: +${res.event.diamondsGained} 💎`, 'gold');
       return true;
     },
 
@@ -759,6 +785,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           res.event.comboCount,
           res.event.newBest,
           res.event.discovery,
+          res.event.bonusDiamonds,
         );
       } else {
         soundEngine.playSwap();
@@ -781,6 +808,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           res.event.comboCount,
           res.event.newBest,
           res.event.discovery,
+          res.event.bonusDiamonds,
         );
       } else {
         soundEngine.playSwap();
@@ -801,6 +829,27 @@ export const useGameStore = create<GameStore>((set, get) => {
           : `Получено: +${reward.diamonds} 💎`,
         'gold',
       );
+    },
+
+    claimAllAchievements: () => {
+      soundEngine.unlock();
+      let current = get().game;
+      let totalDiamonds = 0;
+      let claimedCount = 0;
+      for (const ach of ACHIEVEMENTS) {
+        if (!current.claimedAchievements[ach.id] && isAchievementCompleted(current, ach)) {
+          const res = claimAchievementReward(current, ach.id);
+          if (res.ok && res.event) {
+            current = res.state;
+            totalDiamonds += res.event.achievement.reward.diamonds;
+            claimedCount += 1;
+          }
+        }
+      }
+      if (claimedCount === 0) return;
+      soundEngine.playAchievement();
+      commitState(current);
+      pushToast(`Забрано наград (${claimedCount}): +${totalDiamonds} 💎`, 'gold');
     },
 
     chooseTheme: (themeId) => {
