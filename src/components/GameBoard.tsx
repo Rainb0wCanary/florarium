@@ -229,7 +229,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
     const availW = boxSize.width - padding * 2 - (bounds.cols - 1) * gap;
     const availH = boxSize.height - padding * 2 - (bounds.rows - 1) * gap;
     const raw = Math.min(availW / bounds.cols, availH / bounds.rows);
-    const maxCell = boxSize.width >= 500 && boxSize.height >= 460 ? 92 : 72;
+    const maxCell = boxSize.width >= 500 && boxSize.height >= 480 ? 116 : 72;
     return Math.max(24, Math.min(maxCell, Math.floor(raw)));
   }, [boxSize, bounds.cols, bounds.rows, gap, padding]);
 
@@ -589,7 +589,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                       />
                       <GeneratorArtwork branchId={generator.branchId} />
                       <span
-                        className="absolute -bottom-0.5 right-0 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black text-white shadow-sm"
+                        className="absolute -bottom-0.5 right-0 w-5 h-5 rounded-full flex items-center justify-center text-[11px] leading-none font-black text-white shadow-sm ring-1 ring-white/75"
                         style={{
                           background: getBranchDefinition(generator.branchId).palette.primary,
                         }}
@@ -648,13 +648,13 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
 
       {/* Tiny board-size status caption under tray */}
       <div
-        className="mt-2.5 text-[11px] font-bold flex items-center justify-center gap-3 px-3 text-center"
+        className="mt-2.5 text-[11.5px] font-bold flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-3 text-center max-w-[560px]"
         style={{ color: selectedItem ? 'var(--text-primary)' : 'var(--text-muted)' }}
       >
         <span className="shrink-0" style={{ color: 'var(--text-muted)' }}>
           Клеток: {game.unlockedCells.length}/{MAX_GRID_ROWS * MAX_GRID_COLS}
         </span>
-        <span className="truncate max-w-[230px]">{statusHint}</span>
+        <span className="leading-snug">{statusHint}</span>
       </div>
     </main>
   );
