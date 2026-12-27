@@ -87,7 +87,7 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
 
   return (
     <div
-      className="relative z-20 flex items-center justify-between gap-2 px-4 py-2 shrink-0"
+      className="relative z-20 w-full max-w-[580px] mx-auto flex items-center justify-between gap-2 px-4 py-2 shrink-0"
       style={{
         paddingLeft: 'calc(var(--sal) + 16px)',
         paddingRight: 'calc(var(--sar) + 16px)',

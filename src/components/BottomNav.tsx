@@ -51,7 +51,7 @@ export const BottomNav: React.FC = memo(() => {
 
   return (
     <nav
-      className="relative z-20 shrink-0 px-4 pt-1.5"
+      className="relative z-20 w-full max-w-[580px] mx-auto shrink-0 px-4 pt-1.5"
       style={{
         paddingBottom: 'calc(var(--sab) + 10px)',
         paddingLeft: 'calc(var(--sal) + 16px)',

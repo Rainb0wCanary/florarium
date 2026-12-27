@@ -229,7 +229,8 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
     const availW = boxSize.width - padding * 2 - (bounds.cols - 1) * gap;
     const availH = boxSize.height - padding * 2 - (bounds.rows - 1) * gap;
     const raw = Math.min(availW / bounds.cols, availH / bounds.rows);
-    return Math.max(24, Math.min(72, Math.floor(raw)));
+    const maxCell = boxSize.width >= 500 && boxSize.height >= 460 ? 92 : 72;
+    return Math.max(24, Math.min(maxCell, Math.floor(raw)));
   }, [boxSize, bounds.cols, bounds.rows, gap, padding]);
 
   // Which item is currently highlighted for matching pairs?
@@ -377,7 +378,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
   return (
     <main
       ref={containerRef}
-      className="relative flex-1 min-h-0 flex flex-col items-center justify-center py-1 board-surface"
+      className="relative w-full max-w-[720px] mx-auto flex-1 min-h-0 flex flex-col items-center justify-center py-1 board-surface"
       style={{
         paddingLeft: 'calc(var(--sal) + 24px)',
         paddingRight: 'calc(var(--sar) + 24px)',

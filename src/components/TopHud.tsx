@@ -48,7 +48,7 @@ export const TopHud: React.FC = memo(() => {
 
   return (
     <header
-      className="relative z-20 px-4 pb-2 shrink-0"
+      className="relative z-20 w-full max-w-[580px] mx-auto px-4 pb-2 shrink-0"
       style={{
         paddingTop: 'calc(var(--sat) + 10px)',
         paddingLeft: 'calc(var(--sal) + 16px)',
