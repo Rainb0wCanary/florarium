@@ -158,6 +158,9 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [boxSize, setBoxSize] = useState({ width: 358, height: 420 });
 
+  const boardEdgePadding = game.boardEdgePadding ?? 24;
+  const highlightPairsEnabled = game.highlightPairsEnabled ?? true;
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -179,24 +182,24 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [boardEdgePadding]);
 
   // Prevent browser/iOS edge-swipe navigation when a touch begins near screen edges
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const EDGE_GUARD_PX = 28;
+    const edgeGuardPx = Math.max(16, boardEdgePadding + 4);
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
       const x = e.touches[0].clientX;
-      if (x > EDGE_GUARD_PX && x < window.innerWidth - EDGE_GUARD_PX) return;
+      if (x > edgeGuardPx && x < window.innerWidth - edgeGuardPx) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, input, [role="button"]')) return;
       e.preventDefault();
     };
     el.addEventListener('touchstart', onTouchStart, { passive: false });
     return () => el.removeEventListener('touchstart', onTouchStart);
-  }, []);
+  }, [boardEdgePadding]);
 
   const unlockedSet = useMemo(
     () => new Set<CellKey>(game.unlockedCells),
@@ -244,9 +247,10 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
   }, [dragVisual, selectedCellKey, selectedPocketIndex, game.items, game.pockets]);
 
   const matchingKeys = useMemo(() => {
+    if (!highlightPairsEnabled) return new Set<CellKey>();
     const exclude = dragVisual?.cellKey ?? selectedCellKey ?? undefined;
     return new Set<CellKey>(findMatchingCellKeys(game, activeMatchItem, exclude));
-  }, [game, activeMatchItem, dragVisual?.cellKey, selectedCellKey]);
+  }, [game, activeMatchItem, dragVisual?.cellKey, selectedCellKey, highlightPairsEnabled]);
 
   const hasNoMoves = useMemo(() => {
     if (getEmptyUnlockedCells(game).length > 0) return false;
@@ -380,8 +384,8 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
       ref={containerRef}
       className="relative w-full max-w-[720px] mx-auto flex-1 min-h-0 flex flex-col items-center justify-center py-1 board-surface"
       style={{
-        paddingLeft: 'calc(var(--sal) + 24px)',
-        paddingRight: 'calc(var(--sar) + 24px)',
+        paddingLeft: `calc(var(--sal) + ${boardEdgePadding}px)`,
+        paddingRight: `calc(var(--sar) + ${boardEdgePadding}px)`,
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {

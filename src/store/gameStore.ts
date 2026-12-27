@@ -130,6 +130,8 @@ export interface GameStore {
     actionModal?: ModalType,
   ) => void;
   toggleSound: () => void;
+  toggleHighlightPairs: () => void;
+  setBoardEdgePadding: (px: number) => void;
 
   // Game actions
   placeGeneratorAt: (cellKey: CellKey) => void;
@@ -520,6 +522,25 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (next.soundEnabled) soundEngine.playTap();
       persistState(next);
       set({ game: next });
+    },
+
+    toggleHighlightPairs: () => {
+      soundEngine.unlock();
+      const next = {
+        ...get().game,
+        highlightPairsEnabled: !get().game.highlightPairsEnabled,
+      };
+      soundEngine.playTap();
+      set({ game: next });
+      schedulePersistState(next);
+    },
+
+    setBoardEdgePadding: (px) => {
+      const clamped = Math.min(48, Math.max(8, Math.round(px)));
+      if (get().game.boardEdgePadding === clamped) return;
+      const next = { ...get().game, boardEdgePadding: clamped };
+      set({ game: next });
+      schedulePersistState(next);
     },
 
     placeGeneratorAt: (cellKey) => {

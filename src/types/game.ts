@@ -101,6 +101,8 @@ export interface GameState {
   stats: GameStats;
   cosmetics: CosmeticState;
   soundEnabled: boolean;
+  highlightPairsEnabled: boolean;
+  boardEdgePadding: number;
   nextIdCounter: number;
 }
 

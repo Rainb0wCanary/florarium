@@ -8,6 +8,7 @@ import {
   RefreshCw,
   RotateCcw,
   Share,
+  Sparkles,
   Upload,
   Volume2,
   VolumeX,
@@ -17,9 +18,13 @@ import { useGameStore } from '../../store/gameStore';
 
 export const SettingsModal: React.FC = () => {
   const soundEnabled = useGameStore((s) => s.game.soundEnabled);
+  const highlightPairsEnabled = useGameStore((s) => s.game.highlightPairsEnabled ?? true);
+  const boardEdgePadding = useGameStore((s) => s.game.boardEdgePadding ?? 24);
   const stats = useGameStore((s) => s.game.stats);
   const bestScore = useGameStore((s) => s.game.bestRecordScore);
   const toggleSound = useGameStore((s) => s.toggleSound);
+  const toggleHighlightPairs = useGameStore((s) => s.toggleHighlightPairs);
+  const setBoardEdgePadding = useGameStore((s) => s.setBoardEdgePadding);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const getExportCode = useGameStore((s) => s.getExportCode);
   const applyImportCode = useGameStore((s) => s.applyImportCode);
@@ -157,6 +162,76 @@ export const SettingsModal: React.FC = () => {
               {soundEnabled ? 'Вкл' : 'Выкл'}
             </span>
           </button>
+
+          {/* Pair highlight toggle */}
+          <button
+            type="button"
+            onClick={toggleHighlightPairs}
+            className="press-scale rounded-[20px] p-3.5 border flex items-center justify-between"
+            style={{ background: 'var(--cell-open-bg)', borderColor: 'var(--tray-border)' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <Sparkles
+                className="w-5 h-5"
+                style={{
+                  color: highlightPairsEnabled
+                    ? 'var(--accent-gold)'
+                    : 'var(--text-muted)',
+                }}
+              />
+              <span className="text-[14px] font-extrabold">
+                Подсветка подходящих пар
+              </span>
+            </div>
+            <span
+              className="text-[12px] font-extrabold px-2.5 py-1 rounded-full"
+              style={{
+                background: highlightPairsEnabled
+                  ? 'var(--accent-primary-soft)'
+                  : 'var(--cell-locked-bg)',
+                color: highlightPairsEnabled
+                  ? 'var(--accent-primary)'
+                  : 'var(--text-muted)',
+              }}
+            >
+              {highlightPairsEnabled ? 'Вкл' : 'Выкл'}
+            </span>
+          </button>
+
+          {/* Board edge safe padding slider */}
+          <div
+            className="rounded-[20px] p-3.5 border flex flex-col gap-2"
+            style={{ background: 'var(--cell-open-bg)', borderColor: 'var(--tray-border)' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13.5px] font-extrabold">
+                Отступ поля от краёв экрана
+              </span>
+              <span
+                className="text-[12px] font-extrabold tabular-nums px-2 py-0.5 rounded-full"
+                style={{
+                  background: 'var(--accent-primary-soft)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                {boardEdgePadding} px
+              </span>
+            </div>
+            <input
+              type="range"
+              min={8}
+              max={48}
+              step={2}
+              value={boardEdgePadding}
+              onChange={(e) => setBoardEdgePadding(Number(e.target.value))}
+              className="w-full accent-[var(--accent-primary)] cursor-pointer"
+              style={{ touchAction: 'pan-x' }}
+              aria-label="Отступ поля от краёв экрана"
+            />
+            <p className="text-[11px] font-semibold leading-snug" style={{ color: 'var(--text-muted)' }}>
+              Помогает не цеплять системный жест «Назад» по краям телефона.
+            </p>
+          </div>
 
           {/* Compact stats */}
           <div

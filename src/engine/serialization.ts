@@ -49,6 +49,8 @@ export function createInitialState(): GameState {
       unlockedSparkles: ['petals'],
     },
     soundEnabled: true,
+    highlightPairsEnabled: true,
+    boardEdgePadding: 24,
     nextIdCounter: 1,
   };
 }
@@ -379,6 +381,14 @@ export function migrateSaveData(raw: unknown): GameState | null {
     },
     soundEnabled:
       typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : true,
+    highlightPairsEnabled:
+      typeof raw.highlightPairsEnabled === 'boolean'
+        ? raw.highlightPairsEnabled
+        : true,
+    boardEdgePadding: Math.min(
+      48,
+      Math.max(8, Math.round(num(raw.boardEdgePadding, 24))),
+    ),
     nextIdCounter: Math.max(1, num(raw.nextIdCounter, 1), maxExistingId + 1),
   };
 }
