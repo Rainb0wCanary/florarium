@@ -281,9 +281,23 @@ export function applyThemeToDocument(themeId: ThemeId): void {
   for (const [k, v] of Object.entries(theme.vars)) {
     root.style.setProperty(k, v);
   }
+  root.style.backgroundColor = theme.themeColor;
+  root.style.colorScheme = theme.isDark ? 'dark' : 'light';
+  if (document.body) {
+    document.body.style.backgroundColor = theme.themeColor;
+  }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     meta.setAttribute('content', theme.themeColor);
+  }
+  const statusBarMeta = document.querySelector(
+    'meta[name="apple-mobile-web-app-status-bar-style"]',
+  );
+  if (statusBarMeta) {
+    statusBarMeta.setAttribute(
+      'content',
+      theme.isDark ? 'black-translucent' : 'default',
+    );
   }
 }
 
