@@ -162,15 +162,40 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
     const el = containerRef.current;
     if (!el) return;
     const measure = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setBoxSize({ width: rect.width, height: rect.height });
+      const style = window.getComputedStyle(el);
+      const padX =
+        (Number.parseFloat(style.paddingLeft) || 0) +
+        (Number.parseFloat(style.paddingRight) || 0);
+      const padY =
+        (Number.parseFloat(style.paddingTop) || 0) +
+        (Number.parseFloat(style.paddingBottom) || 0);
+      const width = Math.max(0, el.clientWidth - padX);
+      const height = Math.max(0, el.clientHeight - padY);
+      if (width > 0 && height > 0) {
+        setBoxSize({ width, height });
       }
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
+  }, []);
+
+  // Prevent browser/iOS edge-swipe navigation when a touch begins near screen edges
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const EDGE_GUARD_PX = 28;
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const x = e.touches[0].clientX;
+      if (x > EDGE_GUARD_PX && x < window.innerWidth - EDGE_GUARD_PX) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button, a, input, [role="button"]')) return;
+      e.preventDefault();
+    };
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    return () => el.removeEventListener('touchstart', onTouchStart);
   }, []);
 
   const unlockedSet = useMemo(
@@ -352,7 +377,11 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
   return (
     <main
       ref={containerRef}
-      className="relative flex-1 min-h-0 flex flex-col items-center justify-center px-3 py-1 board-surface"
+      className="relative flex-1 min-h-0 flex flex-col items-center justify-center py-1 board-surface"
+      style={{
+        paddingLeft: 'calc(var(--sal) + 24px)',
+        paddingRight: 'calc(var(--sar) + 24px)',
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           setPendingUnlockCellKey(null);
