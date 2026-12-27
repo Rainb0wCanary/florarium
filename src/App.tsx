@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { soundEngine } from './audio/soundEngine';
 import { ItemArtwork } from './assets/svg/ItemArtwork';
 import { BottomNav } from './components/BottomNav';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
@@ -167,6 +168,21 @@ export function App() {
 
   useEffect(() => {
     void useGameStore.getState().initCloudSync();
+  }, []);
+
+  // Unlock iOS/iPadOS Web Audio on first gesture and after returning from background
+  useEffect(() => {
+    const tryUnlockAudio = () => {
+      if (!soundEngine.isRunning()) {
+        soundEngine.unlock();
+      }
+    };
+    window.addEventListener('pointerdown', tryUnlockAudio, { capture: true, passive: true });
+    window.addEventListener('touchend', tryUnlockAudio, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', tryUnlockAudio, { capture: true });
+      window.removeEventListener('touchend', tryUnlockAudio, { capture: true });
+    };
   }, []);
 
   useEffect(() => {

@@ -18,9 +18,25 @@ const PENTATONIC_HZ = [
 class CozySoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
+  private audioSessionConfigured = false;
+  private silentUnlocked = false;
 
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+  }
+
+  private configureAudioSession(): void {
+    if (this.audioSessionConfigured || typeof navigator === 'undefined') return;
+    this.audioSessionConfigured = true;
+    try {
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession) {
+        // Allows cozy game SFX to play even when iOS/iPadOS Silent Mode is on
+        nav.audioSession.type = 'playback';
+      }
+    } catch {
+      // Ignore unsupported audioSession APIs
+    }
   }
 
   private ensureContext(): AudioContext | null {
@@ -32,10 +48,15 @@ class CozySoundEngine {
         .webkitAudioContext;
     if (!AudioCtx) return null;
 
+    this.configureAudioSession();
+
     if (!this.ctx) {
       this.ctx = new AudioCtx();
+      this.silentUnlocked = false;
     }
-    if (this.ctx.state === 'suspended') {
+
+    const state = this.ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
       void this.ctx.resume().catch(() => {
         // Ignore resume failure prior to gesture
       });
@@ -44,7 +65,32 @@ class CozySoundEngine {
   }
 
   unlock(): void {
-    this.ensureContext();
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    // Classic iOS/iPadOS WebKit unlock: play a 1-sample silent buffer inside a gesture
+    if (!this.silentUnlocked || (ctx.state as string) !== 'running') {
+      try {
+        const buffer = ctx.createBuffer(1, 1, 22050);
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        source.start(0);
+        this.silentUnlocked = true;
+      } catch {
+        // Ignore unlock errors on restricted contexts
+      }
+      if ((ctx.state as string) !== 'running') {
+        void ctx.resume().catch(() => {
+          // Ignore resume failure
+        });
+      }
+    }
+  }
+
+  isRunning(): boolean {
+    return Boolean(this.ctx && (this.ctx.state as string) === 'running');
   }
 
   private playTone(
