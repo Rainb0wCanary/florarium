@@ -23,23 +23,23 @@ describe('generator engine', () => {
     const state = createInitialState();
     expect(state.pendingGeneratorBranchId).toBe('sakura');
 
-    const placed = placePendingGenerator(state, '1,9');
+    const placed = placePendingGenerator(state, '1,5');
     expect(placed.ok).toBe(true);
     expect(placed.state.pendingGeneratorBranchId).toBeNull();
     expect(placed.state.generators).toHaveLength(1);
-    expect(placed.state.generators[0].cellKey).toBe('1,9');
+    expect(placed.state.generators[0].cellKey).toBe('1,5');
 
-    const moved = moveGenerator(placed.state, 'gen_sakura', '0,7');
+    const moved = moveGenerator(placed.state, 'gen_sakura', '0,3');
     expect(moved.ok).toBe(true);
-    expect(moved.state.generators[0].cellKey).toBe('0,7');
+    expect(moved.state.generators[0].cellKey).toBe('0,3');
 
-    const delAttempt = deleteBoardItem(moved.state, '0,7');
+    const delAttempt = deleteBoardItem(moved.state, '0,3');
     expect(delAttempt.ok).toBe(false);
     expect(delAttempt.reason).toBe('CANNOT_DELETE_GENERATOR');
   });
 
   it('spawns exactly 1 item per tap in the closest empty cell, supports crit spawn, and handles full board', () => {
-    let state = placePendingGenerator(createInitialState(), '0,7').state;
+    let state = placePendingGenerator(createInitialState(), '0,3').state;
 
     // 1st tap: normal spawn
     const tap1 = activateGenerator(state, 'gen_sakura', () => 0.99, 1000);
@@ -74,7 +74,7 @@ describe('generator engine', () => {
   });
 
   it('buys new generators including procedural branches (index >= 8), grants 2 bonus cells + bonus diamonds, and exchanges coins for diamonds', () => {
-    let state = placePendingGenerator(createInitialState(), '0,7').state;
+    let state = placePendingGenerator(createInitialState(), '0,3').state;
     const startDiamonds = state.diamonds;
     state = {
       ...state,
@@ -116,7 +116,7 @@ describe('generator engine', () => {
   });
 
   it('upgrades crit chance and min tier level respecting progression requirements', () => {
-    const base = placePendingGenerator(createInitialState(), '0,7').state;
+    const base = placePendingGenerator(createInitialState(), '0,3').state;
     const rich = {
       ...base,
       coins: 5000,

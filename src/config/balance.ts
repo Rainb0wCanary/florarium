@@ -3,34 +3,31 @@ import type { CellKey } from '../types/game';
 export const SAVE_VERSION = 1;
 export const STORAGE_KEY = 'florarium_save_v1';
 
-export const MAX_GRID_ROWS = 10;
-export const MAX_GRID_COLS = 10;
+export const MAX_GRID_ROWS = 7;
+export const MAX_GRID_COLS = 6;
 
 export const INITIAL_GRID_START_ROW = 0;
 export const INITIAL_GRID_END_ROW = 1;
 export const INITIAL_GRID_START_COL = MAX_GRID_COLS - 3;
 export const INITIAL_GRID_END_COL = MAX_GRID_COLS - 1;
 
-/** Starting board: strictly 3 columns x 2 rows = 6 cells in the top-right corner of 10x10 */
+/** Starting board: strictly 3 columns x 2 rows = 6 cells in the top-right corner of 6x7 */
 export const INITIAL_GRID_CELLS: readonly CellKey[] = [
-  '0,7',
-  '0,8',
-  '0,9',
-  '1,7',
-  '1,8',
-  '1,9',
+  '0,3',
+  '0,4',
+  '0,5',
+  '1,3',
+  '1,4',
+  '1,5',
 ];
 
-/** Fixed diamond cost per depth layer (row/column band expanding outward from the top-right 3x2 corner) */
+/** Fixed diamond cost per depth layer (expanding outward from the top-right 3x2 corner) */
 export const CELL_LAYER_UNLOCK_COSTS: readonly number[] = [
-  5,   // depth 1: row 3 (index 2) & col 4 from right (index 6)
-  10,  // depth 2: row 4 (index 3) & col 5 from right (index 5)
-  18,  // depth 3: row 5 (index 4) & col 6 from right (index 4)
-  28,  // depth 4: row 6 (index 5) & col 7 from right (index 3)
-  42,  // depth 5: row 7 (index 6) & col 8 from right (index 2)
-  60,  // depth 6: row 8 (index 7) & col 9 from right (index 1)
-  85,  // depth 7: row 9 (index 8) & col 10 from right (index 0)
-  120, // depth 8: row 10 (index 9)
+  15,  // depth 1: row 3 (index 2) & col 4 from right (index 2)
+  35,  // depth 2: row 4 (index 3) & col 5 from right (index 1)
+  65,  // depth 3: row 5 (index 4) & col 6 from right (index 0)
+  110, // depth 4: row 6 (index 5)
+  175, // depth 5: row 7 (index 6)
 ];
 
 export const INITIAL_COINS = 0;

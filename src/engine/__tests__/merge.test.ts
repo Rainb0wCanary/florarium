@@ -20,16 +20,16 @@ describe('merge engine', () => {
       ...base,
       diamonds: 0,
       items: {
-        '0,7': { id: 'a', branchId: 'sakura', tier: 1 },
-        '0,8': { id: 'b', branchId: 'sakura', tier: 1 },
+        '0,3': { id: 'a', branchId: 'sakura', tier: 1 },
+        '0,4': { id: 'b', branchId: 'sakura', tier: 1 },
       },
     };
 
-    const res = executeBoardInteraction(state, '0,7', '0,8', 1000);
+    const res = executeBoardInteraction(state, '0,3', '0,4', 1000);
     expect(res.ok).toBe(true);
     expect(res.event?.action).toBe('merge');
-    expect(res.state.items['0,7']).toBeUndefined();
-    expect(res.state.items['0,8']?.tier).toBe(2);
+    expect(res.state.items['0,3']).toBeUndefined();
+    expect(res.state.items['0,4']?.tier).toBe(2);
     expect(res.state.coins).toBe(getMergeCoins(2, 1));
     expect(res.state.currentRecordScore).toBe(getMergeScore(2, 1));
     expect(res.state.bestRecordScore).toBe(getMergeScore(2, 1));
@@ -45,12 +45,12 @@ describe('merge engine', () => {
       diamonds: 0,
       discoveredItems: { 'sakura:2': true },
       items: {
-        '0,7': { id: 'a', branchId: 'sakura', tier: 1 },
-        '0,8': { id: 'b', branchId: 'sakura', tier: 1 },
+        '0,3': { id: 'a', branchId: 'sakura', tier: 1 },
+        '0,4': { id: 'b', branchId: 'sakura', tier: 1 },
       },
     };
 
-    const res = executeBoardInteraction(state, '0,7', '0,8', 1000);
+    const res = executeBoardInteraction(state, '0,3', '0,4', 1000);
     expect(res.ok).toBe(true);
     expect(res.event?.discovery).toBeNull();
     expect(res.state.diamonds).toBe(0);
@@ -61,28 +61,28 @@ describe('merge engine', () => {
     const state = {
       ...base,
       items: {
-        '0,7': { id: 'a', branchId: 'sakura', tier: 1 },
-        '0,8': { id: 'b', branchId: 'sakura', tier: 1 },
-        '1,7': { id: 'c', branchId: 'sakura', tier: 1 },
-        '1,8': { id: 'd', branchId: 'sakura', tier: 1 },
-        '0,9': { id: 'e', branchId: 'mint', tier: 1 },
+        '0,3': { id: 'a', branchId: 'sakura', tier: 1 },
+        '0,4': { id: 'b', branchId: 'sakura', tier: 1 },
+        '1,3': { id: 'c', branchId: 'sakura', tier: 1 },
+        '1,4': { id: 'd', branchId: 'sakura', tier: 1 },
+        '0,5': { id: 'e', branchId: 'mint', tier: 1 },
       },
     };
 
-    const m1 = executeDirectionalSwipe(state, '0,7', 'right', 1000);
+    const m1 = executeDirectionalSwipe(state, '0,3', 'right', 1000);
     expect(m1.state.comboCount).toBe(1);
 
-    const m2 = executeDirectionalSwipe(m1.state, '1,7', 'right', 2500);
+    const m2 = executeDirectionalSwipe(m1.state, '1,3', 'right', 2500);
     expect(m2.state.comboCount).toBe(2);
     expect(m2.state.stats.maxCombo).toBe(2);
     expect(m2.event?.scoreEarned).toBe(getMergeScore(2, 2));
 
     // Swap two different items
-    const swap = executeBoardInteraction(m2.state, '0,8', '0,9', 99999);
+    const swap = executeBoardInteraction(m2.state, '0,4', '0,5', 99999);
     expect(swap.ok).toBe(true);
     expect(swap.event?.action).toBe('swap');
-    expect(swap.state.items['0,8']?.id).toBe('e');
-    expect(swap.state.items['0,9']?.tier).toBe(2);
+    expect(swap.state.items['0,4']?.id).toBe('e');
+    expect(swap.state.items['0,5']?.tier).toBe(2);
     // Record score MUST stay untouched even after combo timeout
     expect(swap.state.currentRecordScore).toBe(m2.state.currentRecordScore);
   });
@@ -108,12 +108,12 @@ describe('merge engine', () => {
       comboCount: 4,
       lastMergeAt: 1000,
       items: {
-        '0,7': { id: 'a', branchId: 'sakura', tier: 4 },
-        '0,8': { id: 'b', branchId: 'sakura', tier: 4 },
+        '0,3': { id: 'a', branchId: 'sakura', tier: 4 },
+        '0,4': { id: 'b', branchId: 'sakura', tier: 4 },
       },
     };
 
-    const res = executeBoardInteraction(state, '0,7', '0,8', 2000);
+    const res = executeBoardInteraction(state, '0,3', '0,4', 2000);
     expect(res.ok).toBe(true);
     const expectedBonus = getHighTierMergeDiamonds(5) + getComboMilestoneDiamonds(5);
     expect(expectedBonus).toBe(2); // +1 for tier 5, +1 for combo x5

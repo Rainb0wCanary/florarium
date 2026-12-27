@@ -21,8 +21,8 @@ describe('achievements, pockets, and save serialization', () => {
       ...createInitialState(),
       diamonds: 30,
       items: {
-        '0,7': { id: 'a', branchId: 'sakura', tier: 1 },
-        '0,8': { id: 'b', branchId: 'sakura', tier: 1 },
+        '0,3': { id: 'a', branchId: 'sakura', tier: 1 },
+        '0,4': { id: 'b', branchId: 'sakura', tier: 1 },
       },
     };
 
@@ -30,16 +30,16 @@ describe('achievements, pockets, and save serialization', () => {
     expect(u.ok).toBe(true);
     expect(u.state.diamonds).toBe(20);
 
-    const stored = moveBoardItemToPocket(u.state, '0,7', 0);
+    const stored = moveBoardItemToPocket(u.state, '0,3', 0);
     expect(stored.ok).toBe(true);
-    expect(stored.state.items['0,7']).toBeUndefined();
+    expect(stored.state.items['0,3']).toBeUndefined();
     expect(stored.state.pockets[0].item?.id).toBe('a');
 
-    const merged = movePocketItemToBoard(stored.state, 0, '0,8', 1000);
+    const merged = movePocketItemToBoard(stored.state, 0, '0,4', 1000);
     expect(merged.ok).toBe(true);
     expect(merged.event?.action).toBe('merge');
     expect(merged.state.pockets[0].item).toBeNull();
-    expect(merged.state.items['0,8']?.tier).toBe(2);
+    expect(merged.state.items['0,4']?.tier).toBe(2);
   });
 
   it('detects newly completed achievements and grants diamond + cosmetic rewards', () => {
@@ -157,7 +157,7 @@ describe('achievements, pockets, and save serialization', () => {
     expect(migrated!.nextIdCounter).toBe(56);
   });
 
-  it('shifts legacy saves with out-of-bounds negative coordinates into 10x10 anchored to top-right', () => {
+  it('shifts legacy saves with out-of-bounds negative coordinates into 6x7 anchored to top-right', () => {
     const legacyOut = {
       saveVersion: 1,
       unlockedCells: ['-1,0', '0,0', '0,1', '0,2', '1,0', '1,1', '1,2'],
@@ -171,10 +171,10 @@ describe('achievements, pockets, and save serialization', () => {
 
     const migrated = migrateSaveData(legacyOut);
     expect(migrated).not.toBeNull();
-    // minRow=-1 -> rowOffset=+1; maxCol=2 -> colOffset=9-2=+7
-    expect(migrated!.unlockedCells).toContain('0,7');
-    expect(migrated!.unlockedCells).toContain('1,9');
-    expect(migrated!.items['0,7']?.id).toBe('it_1');
-    expect(migrated!.generators[0].cellKey).toBe('1,9');
+    // minRow=-1 -> rowOffset=+1; maxCol=2 -> colOffset=5-2=+3
+    expect(migrated!.unlockedCells).toContain('0,3');
+    expect(migrated!.unlockedCells).toContain('1,5');
+    expect(migrated!.items['0,3']?.id).toBe('it_1');
+    expect(migrated!.generators[0].cellKey).toBe('1,5');
   });
 });
