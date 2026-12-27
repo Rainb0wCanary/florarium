@@ -4,6 +4,7 @@ import {
   CloudOff,
   Copy,
   Download,
+  KeyRound,
   RefreshCw,
   RotateCcw,
   Share,
@@ -29,6 +30,7 @@ export const SettingsModal: React.FC = () => {
   const syncError = useGameStore((s) => s.syncError);
   const syncNow = useGameStore((s) => s.syncNow);
   const connectProfileKey = useGameStore((s) => s.connectProfileKey);
+  const regenerateProfileKey = useGameStore((s) => s.regenerateProfileKey);
   const resetAllProgress = useGameStore((s) => s.resetAllProgress);
   const pushToast = useGameStore((s) => s.pushToast);
 
@@ -37,6 +39,7 @@ export const SettingsModal: React.FC = () => {
   const [importError, setImportError] = useState('');
   const [profileInput, setProfileInput] = useState('');
   const [profileError, setProfileError] = useState('');
+  const [confirmRegenKey, setConfirmRegenKey] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const syncLabel =
@@ -69,6 +72,15 @@ export const SettingsModal: React.FC = () => {
     }
     setProfileInput('');
     setActiveModal(null);
+  };
+
+  const handleRegenerateKey = async () => {
+    setProfileError('');
+    setConfirmRegenKey(false);
+    const res = await regenerateProfileKey();
+    if (!res.ok) {
+      setProfileError(res.error ?? 'Не удалось синхронизировать новый ключ');
+    }
   };
 
   const handleExport = () => {
@@ -241,33 +253,84 @@ export const SettingsModal: React.FC = () => {
             </p>
 
             <div
-              className="rounded-xl px-3 py-2 border flex items-center justify-between gap-2"
+              className="rounded-xl px-3 py-2 border flex flex-col gap-2"
               style={{
                 background: 'var(--cell-locked-bg)',
                 borderColor: 'var(--tray-border)',
               }}
             >
-              <div className="min-w-0">
-                <div className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                  Ваш ключ профиля
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                    Ваш ключ профиля
+                  </div>
+                  <div className="selectable-code text-[14px] font-extrabold tracking-wide font-mono truncate">
+                    {profileKey}
+                  </div>
                 </div>
-                <div className="selectable-code text-[14px] font-extrabold tracking-wide font-mono truncate">
-                  {profileKey}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRegenKey((v) => !v)}
+                    disabled={syncStatus === 'syncing'}
+                    className="press-scale p-2 rounded-lg border disabled:opacity-45"
+                    style={{
+                      background: 'var(--cell-open-bg)',
+                      borderColor: confirmRegenKey ? 'var(--accent-primary)' : 'var(--tray-border)',
+                      color: confirmRegenKey ? 'var(--accent-primary)' : 'var(--text-primary)',
+                    }}
+                    aria-label="Сменить ключ профиля"
+                    title="Сменить ключ профиля"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyProfileKey}
+                    className="press-scale p-2 rounded-lg border"
+                    style={{
+                      background: 'var(--cell-open-bg)',
+                      borderColor: 'var(--tray-border)',
+                      color: 'var(--text-primary)',
+                    }}
+                    aria-label="Скопировать ключ профиля"
+                    title="Скопировать ключ профиля"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleCopyProfileKey}
-                className="press-scale shrink-0 p-2 rounded-lg border"
-                style={{
-                  background: 'var(--cell-open-bg)',
-                  borderColor: 'var(--tray-border)',
-                  color: 'var(--text-primary)',
-                }}
-                aria-label="Скопировать ключ профиля"
-              >
-                <Copy className="w-3.5 h-3.5" />
-              </button>
+
+              {confirmRegenKey && (
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t" style={{ borderColor: 'var(--tray-border)' }}>
+                  <span className="text-[11px] font-bold leading-tight" style={{ color: 'var(--text-secondary)' }}>
+                    Создать новый ключ? Прогресс сохранится.
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRegenKey(false)}
+                      className="press-scale rounded-lg px-2 py-1 text-[11px] font-extrabold border"
+                      style={{
+                        background: 'var(--cell-open-bg)',
+                        borderColor: 'var(--tray-border)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      Нет
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRegenerateKey()}
+                      disabled={syncStatus === 'syncing'}
+                      className="press-scale rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white disabled:opacity-45"
+                      style={{ background: 'var(--accent-primary)' }}
+                    >
+                      Сменить
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {cloudConfigured ? (

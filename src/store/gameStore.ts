@@ -156,6 +156,7 @@ export interface GameStore {
   initCloudSync: () => Promise<void>;
   syncNow: () => Promise<void>;
   connectProfileKey: (rawKey: string) => Promise<{ ok: boolean; error?: string }>;
+  regenerateProfileKey: () => Promise<{ ok: boolean; error?: string }>;
   resetAllProgress: () => void;
 }
 
@@ -1064,6 +1065,62 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
       applyLoadedGame(res.data.state, res.data.clientUpdatedAt);
       pushToast('Прогресс загружен из облака', 'success');
+      return { ok: true };
+    },
+
+    regenerateProfileKey: async () => {
+      const currentKey = get().profileKey;
+      let nextKey = generateProfileKey();
+      if (nextKey === currentKey) {
+        nextKey = generateProfileKey();
+      }
+      const now = Date.now();
+      persistSyncMeta({
+        profileKey: nextKey,
+        localUpdatedAt: now,
+        lastSyncedAt: 0,
+      });
+
+      if (!isCloudConfigured()) {
+        set({
+          profileKey: nextKey,
+          syncStatus: 'disabled',
+          lastSyncedAt: 0,
+          syncError: null,
+        });
+        pushToast('Новый ключ профиля создан', 'success');
+        return { ok: true };
+      }
+
+      set({
+        profileKey: nextKey,
+        syncStatus: 'syncing',
+        lastSyncedAt: 0,
+        syncError: null,
+      });
+
+      const res = await pushSaveToCloud(nextKey, get().game, now);
+      if (!res.ok) {
+        set({
+          syncStatus: res.reason === 'OFFLINE' ? 'offline' : 'error',
+          syncError: res.message ?? null,
+        });
+        pushToast('Ключ изменён, но облако пока недоступно', 'info');
+        return { ok: false, error: res.message ?? 'Не удалось сохранить в облако' };
+      }
+
+      const syncedAt = Date.now();
+      persistSyncMeta({
+        profileKey: nextKey,
+        localUpdatedAt: now,
+        lastSyncedAt: syncedAt,
+      });
+      set({
+        syncStatus: 'synced',
+        lastSyncedAt: syncedAt,
+        syncError: null,
+      });
+      pushToast('Новый ключ профиля создан и сохранён', 'success');
       return { ok: true };
     },
 
