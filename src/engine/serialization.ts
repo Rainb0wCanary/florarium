@@ -4,9 +4,11 @@ import {
   INITIAL_DIAMONDS,
   INITIAL_GRID_CELLS,
   INITIAL_POCKET_SLOTS,
+  MAX_GRID_COLS,
   SAVE_VERSION,
 } from '../config/balance';
-import type { GameState } from '../types/game';
+import type { CellKey, GameState } from '../types/game';
+import { isWithinMaxGrid, parseCellKey, toCellKey } from './grid';
 
 export function createInitialState(): GameState {
   return {
@@ -76,12 +78,51 @@ export function migrateSaveData(raw: unknown): GameState | null {
     return null;
   }
 
-  const unlockedCells = Array.from(
+  const rawUnlockedCells = Array.from(
     new Set(
       raw.unlockedCells.filter(
-        (k): k is `${number},${number}` =>
+        (k): k is CellKey =>
           typeof k === 'string' && /^-?\d+,-?\d+$/.test(k),
       ),
+    ),
+  );
+  if (rawUnlockedCells.length === 0) return null;
+
+  // If a legacy save has cells outside [0..MAX_GRID_ROWS-1] x [0..MAX_GRID_COLS-1],
+  // shift the entire board into bounds anchored to the top-right corner.
+  let rowOffset = 0;
+  let colOffset = 0;
+  const hasOutOfBounds = rawUnlockedCells.some((k) => {
+    const { row, col } = parseCellKey(k);
+    return !isWithinMaxGrid(row, col);
+  });
+  if (hasOutOfBounds) {
+    let minRow = Infinity;
+    let maxCol = -Infinity;
+    let minCol = Infinity;
+    for (const k of rawUnlockedCells) {
+      const { row, col } = parseCellKey(k);
+      if (row < minRow) minRow = row;
+      if (col > maxCol) maxCol = col;
+      if (col < minCol) minCol = col;
+    }
+    rowOffset = -minRow;
+    colOffset = Math.max(-minCol, MAX_GRID_COLS - 1 - maxCol);
+  }
+
+  const shiftKey = (k: CellKey): CellKey | null => {
+    const { row, col } = parseCellKey(k);
+    const nr = row + rowOffset;
+    const nc = col + colOffset;
+    if (!isWithinMaxGrid(nr, nc)) return null;
+    return toCellKey(nr, nc);
+  };
+
+  const unlockedCells = Array.from(
+    new Set(
+      rawUnlockedCells
+        .map(shiftKey)
+        .filter((k): k is CellKey => k !== null),
     ),
   );
   if (unlockedCells.length === 0) return null;
@@ -133,15 +174,18 @@ export function migrateSaveData(raw: unknown): GameState | null {
             /^-?\d+,-?\d+$/.test(g.cellKey),
         )
         .map((g) => {
+          const shifted = shiftKey(g.cellKey as CellKey);
+          if (!shifted || !unlockedSet.has(shifted)) return null;
           const branchId = normalizeBranchId(g.branchId as string);
           return {
             id: branchId !== g.branchId ? `gen_${branchId}` : (g.id as string),
             branchId,
-            cellKey: g.cellKey as `${number},${number}`,
+            cellKey: shifted,
             critLevel: num(g.critLevel, 0),
             minTierLevel: num(g.minTierLevel, 0),
           };
         })
+        .filter((g): g is NonNullable<typeof g> => g !== null)
     : [];
   const generatorCells = new Set<string>(generators.map((g) => g.cellKey));
 
@@ -149,10 +193,12 @@ export function migrateSaveData(raw: unknown): GameState | null {
   const items: GameState['items'] = {};
   if (isPlainObject(raw.items)) {
     for (const [k, v] of Object.entries(raw.items)) {
+      if (!/^-?\d+,-?\d+$/.test(k)) continue;
+      const shifted = shiftKey(k as CellKey);
       if (
-        /^-?\d+,-?\d+$/.test(k) &&
-        unlockedSet.has(k) &&
-        !generatorCells.has(k) &&
+        shifted &&
+        unlockedSet.has(shifted) &&
+        !generatorCells.has(shifted) &&
         isPlainObject(v) &&
         typeof v.id === 'string' &&
         typeof v.branchId === 'string' &&
@@ -161,7 +207,7 @@ export function migrateSaveData(raw: unknown): GameState | null {
         v.tier >= 1
       ) {
         const branchId = normalizeBranchId(v.branchId);
-        items[k as `${number},${number}`] = {
+        items[shifted] = {
           id: v.id,
           branchId,
           tier: Math.max(1, Math.floor(v.tier)),

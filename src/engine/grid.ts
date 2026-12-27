@@ -1,4 +1,8 @@
-import { getCellUnlockCost } from '../config/balance';
+import {
+  getCellUnlockCost,
+  MAX_GRID_COLS,
+  MAX_GRID_ROWS,
+} from '../config/balance';
 import type { CellKey, EngineResult, GameState } from '../types/game';
 
 export interface CellCoords {
@@ -27,6 +31,15 @@ export function parseCellKey(key: CellKey): CellCoords {
   };
 }
 
+export function isWithinMaxGrid(row: number, col: number): boolean {
+  return row >= 0 && row < MAX_GRID_ROWS && col >= 0 && col < MAX_GRID_COLS;
+}
+
+export function isCellKeyWithinBounds(key: CellKey): boolean {
+  const { row, col } = parseCellKey(key);
+  return isWithinMaxGrid(row, col);
+}
+
 export function getAdjacentKeys(key: CellKey): CellKey[] {
   const { row, col } = parseCellKey(key);
   return [
@@ -43,7 +56,7 @@ export function getAdjacentLockedCells(unlockedCells: readonly CellKey[]): CellK
 
   for (const key of unlockedCells) {
     for (const neighbor of getAdjacentKeys(key)) {
-      if (!unlockedSet.has(neighbor)) {
+      if (isCellKeyWithinBounds(neighbor) && !unlockedSet.has(neighbor)) {
         adjacent.add(neighbor);
       }
     }
@@ -112,15 +125,19 @@ export function getEmptyUnlockedCells(state: GameState): CellKey[] {
   return state.unlockedCells.filter((key) => !state.items[key] && !genKeys.has(key));
 }
 
-export function getNextCellUnlockCost(state: GameState): number {
-  return getCellUnlockCost(state.stats.purchasedCellsCount);
+export function getCellUnlockCostForKey(cellKey: CellKey): number {
+  const { row, col } = parseCellKey(cellKey);
+  return getCellUnlockCost(row, col);
 }
 
 export function canUnlockCell(
   state: GameState,
   cellKey: CellKey,
 ): { ok: boolean; reason?: string; cost: number } {
-  const cost = getNextCellUnlockCost(state);
+  const cost = getCellUnlockCostForKey(cellKey);
+  if (!isCellKeyWithinBounds(cellKey)) {
+    return { ok: false, reason: 'OUT_OF_BOUNDS', cost };
+  }
   if (state.unlockedCells.includes(cellKey)) {
     return { ok: false, reason: 'ALREADY_UNLOCKED', cost };
   }

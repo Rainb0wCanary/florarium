@@ -15,13 +15,13 @@ describe('deletion and record score invariant', () => {
       bestRecordScore: 420,
       comboCount: 4,
       items: {
-        '0,1': { id: 'x', branchId: 'sakura', tier: 2 },
+        '0,8': { id: 'x', branchId: 'sakura', tier: 2 },
       },
     };
 
-    const res = deleteBoardItem(base, '0,1');
+    const res = deleteBoardItem(base, '0,8');
     expect(res.ok).toBe(true);
-    expect(res.state.items['0,1']).toBeUndefined();
+    expect(res.state.items['0,8']).toBeUndefined();
     expect(res.state.currentRecordScore).toBe(0);
     expect(res.state.bestRecordScore).toBe(420);
     expect(res.state.previousRecordTarget).toBe(420);
@@ -36,11 +36,11 @@ describe('deletion and record score invariant', () => {
       currentRecordScore: 150,
       bestRecordScore: 900,
       items: {
-        '0,0': { id: 'p1', branchId: 'sakura', tier: 3 },
+        '0,7': { id: 'p1', branchId: 'sakura', tier: 3 },
       },
     };
     state = unlockPocketSlot(state, 0).state;
-    state = moveBoardItemToPocket(state, '0,0', 0).state;
+    state = moveBoardItemToPocket(state, '0,7', 0).state;
 
     const del = deletePocketItem(state, 0);
     expect(del.ok).toBe(true);
@@ -51,29 +51,29 @@ describe('deletion and record score invariant', () => {
 
   it('never resets currentRecordScore during non-deletion actions', () => {
     let state = createInitialState();
-    state = placePendingGenerator(state, '0,0').state;
-    state = unlockCellForDiamonds(state, '-1,0').state;
+    state = placePendingGenerator(state, '0,7').state;
+    state = unlockCellForDiamonds(state, '2,7').state;
     state = {
       ...state,
       currentRecordScore: 300,
       bestRecordScore: 300,
       items: {
-        '0,1': { id: 'a', branchId: 'sakura', tier: 1 },
-        '0,2': { id: 'b', branchId: 'sakura', tier: 1 },
-        '1,0': { id: 'c', branchId: 'mint', tier: 2 },
+        '0,8': { id: 'a', branchId: 'sakura', tier: 1 },
+        '0,9': { id: 'b', branchId: 'sakura', tier: 1 },
+        '1,7': { id: 'c', branchId: 'mint', tier: 2 },
       },
     };
 
     // Merge
-    state = executeBoardInteraction(state, '0,1', '0,2', 1000).state;
+    state = executeBoardInteraction(state, '0,8', '0,9', 1000).state;
     expect(state.currentRecordScore).toBeGreaterThan(300);
 
     const scoreAfterMerge = state.currentRecordScore;
     // Move
-    state = executeBoardInteraction(state, '0,2', '1,1', 10000).state;
+    state = executeBoardInteraction(state, '0,9', '1,8', 10000).state;
     expect(state.currentRecordScore).toBe(scoreAfterMerge);
     // Swap
-    state = executeBoardInteraction(state, '1,1', '1,0', 20000).state;
+    state = executeBoardInteraction(state, '1,8', '1,7', 20000).state;
     expect(state.currentRecordScore).toBe(scoreAfterMerge);
   });
 });

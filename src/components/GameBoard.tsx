@@ -2,12 +2,13 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Coins, Gem, Lock, Sparkles } from 'lucide-react';
 import { GeneratorArtwork } from '../assets/svg/GeneratorArtwork';
 import { ItemArtwork } from '../assets/svg/ItemArtwork';
+import { MAX_GRID_COLS, MAX_GRID_ROWS } from '../config/balance';
 import { getBranchDefinition, getItemDisplayName } from '../config/branches';
 import {
   getAdjacentLockedCells,
+  getCellUnlockCostForKey,
   getEmptyUnlockedCells,
   getGridBounds,
-  getNextCellUnlockCost,
   parseCellKey,
   toCellKey,
 } from '../engine/grid';
@@ -187,7 +188,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
     const availW = boxSize.width - padding * 2 - (bounds.cols - 1) * gap;
     const availH = boxSize.height - padding * 2 - (bounds.rows - 1) * gap;
     const raw = Math.min(availW / bounds.cols, availH / bounds.rows);
-    return Math.max(30, Math.min(72, Math.floor(raw)));
+    return Math.max(24, Math.min(72, Math.floor(raw)));
   }, [boxSize, bounds.cols, bounds.rows, gap, padding]);
 
   // Which item is currently highlighted for matching pairs?
@@ -244,7 +245,6 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
     return 'Свайпайте элементы или нажимайте пары';
   }, [selectedItem, game.pendingGeneratorBranchId, game.generators.length, game.items, hasNoMoves]);
 
-  const nextCellCost = getNextCellUnlockCost(game);
   const pendingBranch = game.pendingGeneratorBranchId
     ? getBranchDefinition(game.pendingGeneratorBranchId)
     : null;
@@ -396,7 +396,8 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
               // Adjacent locked cell (purchasable for diamonds)
               if (isAdjLocked) {
                 const isPopoverOpen = pendingUnlockCellKey === cellKey;
-                const canAfford = game.diamonds >= nextCellCost;
+                const cellCost = getCellUnlockCostForKey(cellKey);
+                const canAfford = game.diamonds >= cellCost;
                 return (
                   <div
                     key={cellKey}
@@ -414,7 +415,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                           : 'var(--cell-locked-border)',
                         transform: isPopoverOpen ? 'scale(1.04)' : undefined,
                       }}
-                      aria-label={`Закрытая клетка, цена ${nextCellCost} алмазов`}
+                      aria-label={`Закрытая клетка, цена ${cellCost} алмазов`}
                     >
                       <Lock
                         className="w-3.5 h-3.5"
@@ -429,7 +430,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                           color: canAfford ? 'var(--text-secondary)' : 'var(--text-muted)',
                         }}
                       >
-                        {nextCellCost}
+                        {cellCost}
                       </span>
                     </button>
 
@@ -457,7 +458,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                             className="press-scale rounded-xl px-3 py-1.5 text-[12px] font-extrabold text-white flex items-center gap-1 disabled:opacity-45"
                             style={{ background: 'var(--accent-secondary)' }}
                           >
-                            <span>Открыть за {nextCellCost}</span>
+                            <span>Открыть за {cellCost}</span>
                             <Gem className="w-3.5 h-3.5" />
                           </button>
                         </div>
@@ -595,7 +596,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
         style={{ color: selectedItem ? 'var(--text-primary)' : 'var(--text-muted)' }}
       >
         <span className="shrink-0" style={{ color: 'var(--text-muted)' }}>
-          Клеток открыто: {game.unlockedCells.length}
+          Клеток: {game.unlockedCells.length}/{MAX_GRID_ROWS * MAX_GRID_COLS}
         </span>
         <span className="truncate max-w-[230px]">{statusHint}</span>
       </div>
