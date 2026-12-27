@@ -1139,6 +1139,10 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     resetAllProgress: () => {
+      if (syncTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(syncTimer);
+        syncTimer = null;
+      }
       const fresh = createInitialState();
       const now = Date.now();
       soundEngine.setEnabled(fresh.soundEnabled);
@@ -1152,6 +1156,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         movingGeneratorId: null,
         pendingUnlockCellKey: null,
         confirmDeleteTarget: null,
+        floatingEffects: [],
+        spawnWaveDelays: {},
+        wobblingGeneratorId: null,
+        lastMergePopCell: null,
       });
       if (isCloudConfigured()) {
         void pushCurrentToCloud(now);
