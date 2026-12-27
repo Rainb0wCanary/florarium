@@ -7,7 +7,8 @@ import {
   MAX_GRID_COLS,
   SAVE_VERSION,
 } from '../config/balance';
-import type { CellKey, GameState } from '../types/game';
+import { getBranchByIndex } from '../config/branches';
+import type { CellKey, GameState, GeneratorInstance } from '../types/game';
 import { isWithinMaxGrid, parseCellKey, toCellKey } from './grid';
 
 export function createInitialState(): GameState {
@@ -99,15 +100,14 @@ export function migrateSaveData(raw: unknown): GameState | null {
   if (hasOutOfBounds) {
     let minRow = Infinity;
     let maxCol = -Infinity;
-    let minCol = Infinity;
     for (const k of rawUnlockedCells) {
       const { row, col } = parseCellKey(k);
       if (row < minRow) minRow = row;
       if (col > maxCol) maxCol = col;
-      if (col < minCol) minCol = col;
     }
+    // Always anchor shifted boards to the top-right corner so starter cells & generators stay in bounds
     rowOffset = -minRow;
-    colOffset = Math.max(-minCol, MAX_GRID_COLS - 1 - maxCol);
+    colOffset = MAX_GRID_COLS - 1 - maxCol;
   }
 
   const shiftKey = (k: CellKey): CellKey | null => {
@@ -118,14 +118,15 @@ export function migrateSaveData(raw: unknown): GameState | null {
     return toCellKey(nr, nc);
   };
 
-  const unlockedCells = Array.from(
+  const unlockedCellsRaw = Array.from(
     new Set(
       rawUnlockedCells
         .map(shiftKey)
         .filter((k): k is CellKey => k !== null),
     ),
   );
-  if (unlockedCells.length === 0) return null;
+  const unlockedCells: CellKey[] =
+    unlockedCellsRaw.length > 0 ? unlockedCellsRaw : [...base.unlockedCells];
   const unlockedSet = new Set<string>(unlockedCells);
 
   const num = (val: unknown, fallback: number): number =>
@@ -163,31 +164,43 @@ export function migrateSaveData(raw: unknown): GameState | null {
       ) as Record<string, boolean>)
     : {};
 
-  const generators = Array.isArray(raw.generators)
-    ? raw.generators
-        .filter(
-          (g) =>
-            isPlainObject(g) &&
-            typeof g.id === 'string' &&
-            typeof g.branchId === 'string' &&
-            typeof g.cellKey === 'string' &&
-            /^-?\d+,-?\d+$/.test(g.cellKey),
-        )
-        .map((g) => {
-          const shifted = shiftKey(g.cellKey as CellKey);
-          if (!shifted || !unlockedSet.has(shifted)) return null;
-          const branchId = normalizeBranchId(g.branchId as string);
-          return {
-            id: branchId !== g.branchId ? `gen_${branchId}` : (g.id as string),
-            branchId,
-            cellKey: shifted,
-            critLevel: num(g.critLevel, 0),
-            minTierLevel: num(g.minTierLevel, 0),
-          };
-        })
-        .filter((g): g is NonNullable<typeof g> => g !== null)
-    : [];
-  const generatorCells = new Set<string>(generators.map((g) => g.cellKey));
+  const generators: GeneratorInstance[] = [];
+  const displacedGenerators: Array<Omit<GeneratorInstance, 'cellKey'>> = [];
+  const generatorCells = new Set<string>();
+
+  if (Array.isArray(raw.generators)) {
+    for (const g of raw.generators) {
+      if (
+        !isPlainObject(g) ||
+        typeof g.id !== 'string' ||
+        typeof g.branchId !== 'string' ||
+        typeof g.cellKey !== 'string' ||
+        !/^-?\d+,-?\d+$/.test(g.cellKey)
+      ) {
+        continue;
+      }
+      const branchId = normalizeBranchId(g.branchId);
+      const id = branchId !== g.branchId ? `gen_${branchId}` : g.id;
+      const critLevel = num(g.critLevel, 0);
+      const minTierLevel = num(g.minTierLevel, 0);
+
+      // Avoid duplicating generators of the same branch
+      if (
+        generators.some((existing) => existing.branchId === branchId) ||
+        displacedGenerators.some((existing) => existing.branchId === branchId)
+      ) {
+        continue;
+      }
+
+      const shifted = shiftKey(g.cellKey as CellKey);
+      if (shifted && unlockedSet.has(shifted) && !generatorCells.has(shifted)) {
+        generators.push({ id, branchId, cellKey: shifted, critLevel, minTierLevel });
+        generatorCells.add(shifted);
+      } else {
+        displacedGenerators.push({ id, branchId, critLevel, minTierLevel });
+      }
+    }
+  }
 
   let maxExistingId = 0;
   const items: GameState['items'] = {};
@@ -257,6 +270,55 @@ export function migrateSaveData(raw: unknown): GameState | null {
     : [0];
   if (!unlockedBranchIndices.includes(0)) unlockedBranchIndices.unshift(0);
 
+  let pendingGeneratorBranchId: string | null =
+    typeof raw.pendingGeneratorBranchId === 'string'
+      ? normalizeBranchId(raw.pendingGeneratorBranchId)
+      : null;
+
+  // Hard invariant: never lose any displaced or unlocked generator (especially starter 'sakura')
+  const findFreeCell = (): CellKey | null => {
+    for (const k of unlockedCells) {
+      if (!generatorCells.has(k) && !items[k]) return k;
+    }
+    return null;
+  };
+
+  for (const lost of displacedGenerators) {
+    const freeCell = findFreeCell();
+    if (freeCell) {
+      generators.push({ ...lost, cellKey: freeCell });
+      generatorCells.add(freeCell);
+    } else if (!pendingGeneratorBranchId) {
+      pendingGeneratorBranchId = lost.branchId;
+    }
+  }
+
+  for (const branchIdx of unlockedBranchIndices) {
+    const branchId = getBranchByIndex(branchIdx).id;
+    const existsOnBoard = generators.some((g) => g.branchId === branchId);
+    const isPending = pendingGeneratorBranchId === branchId;
+    if (existsOnBoard || isPending) continue;
+
+    const freeCell = findFreeCell();
+    if (freeCell) {
+      generators.push({
+        id: `gen_${branchId}`,
+        branchId,
+        cellKey: freeCell,
+        critLevel: 0,
+        minTierLevel: 0,
+      });
+      generatorCells.add(freeCell);
+    } else if (!pendingGeneratorBranchId) {
+      pendingGeneratorBranchId = branchId;
+    }
+  }
+
+  // Ultimate safety net: if somehow zero generators exist and none pending, restore 'sakura'
+  if (generators.length === 0 && !pendingGeneratorBranchId) {
+    pendingGeneratorBranchId = 'sakura';
+  }
+
   const unlockedThemes = Array.isArray(rawCosmetics.unlockedThemes)
     ? Array.from(new Set(['morning_peony', ...rawCosmetics.unlockedThemes]))
     : base.cosmetics.unlockedThemes;
@@ -272,10 +334,7 @@ export function migrateSaveData(raw: unknown): GameState | null {
     unlockedCells,
     items,
     generators,
-    pendingGeneratorBranchId:
-      typeof raw.pendingGeneratorBranchId === 'string'
-        ? normalizeBranchId(raw.pendingGeneratorBranchId)
-        : null,
+    pendingGeneratorBranchId,
     pockets,
     coins: num(raw.coins, base.coins),
     diamonds: num(raw.diamonds, base.diamonds),

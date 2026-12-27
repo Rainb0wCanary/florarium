@@ -177,4 +177,44 @@ describe('achievements, pockets, and save serialization', () => {
     expect(migrated!.items['0,3']?.id).toBe('it_1');
     expect(migrated!.generators[0].cellKey).toBe('1,5');
   });
+
+  it('never loses starter or upgraded generators when migrating a wider 10x10 board into 6x7', () => {
+    // Wide board from col 0..9 where starter sakura generator sat at col 0 (outside 6x7 after right-anchor shift)
+    const wideLegacy = {
+      saveVersion: 1,
+      unlockedCells: ['0,0', '0,1', '0,2', '0,3', '0,4', '0,5', '0,6', '0,7', '0,8', '0,9'],
+      items: {},
+      generators: [
+        { id: 'gen_sakura', branchId: 'sakura', cellKey: '0,0', critLevel: 3, minTierLevel: 2 },
+      ],
+      unlockedBranchIndices: [0],
+      pendingGeneratorBranchId: null,
+    };
+
+    const migrated = migrateSaveData(wideLegacy);
+    expect(migrated).not.toBeNull();
+    const sakura = migrated!.generators.find((g) => g.branchId === 'sakura');
+    expect(sakura).toBeDefined();
+    expect(sakura!.critLevel).toBe(3);
+    expect(sakura!.minTierLevel).toBe(2);
+    expect(migrated!.unlockedCells).toContain(sakura!.cellKey);
+  });
+
+  it('restores missing starter generator if a corrupted save has zero generators and no pending one', () => {
+    const broken = {
+      saveVersion: 1,
+      unlockedCells: ['0,3', '0,4', '0,5', '1,3', '1,4', '1,5'],
+      items: {},
+      generators: [],
+      unlockedBranchIndices: [0],
+      pendingGeneratorBranchId: null,
+    };
+
+    const migrated = migrateSaveData(broken);
+    expect(migrated).not.toBeNull();
+    const hasSakura =
+      migrated!.generators.some((g) => g.branchId === 'sakura') ||
+      migrated!.pendingGeneratorBranchId === 'sakura';
+    expect(hasSakura).toBe(true);
+  });
 });
