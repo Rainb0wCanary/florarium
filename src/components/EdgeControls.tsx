@@ -5,11 +5,15 @@ import { getPocketUnlockCost } from '../config/balance';
 import { useGameStore } from '../store/gameStore';
 
 interface EdgeControlsProps {
+  draggedPocketIndex: number | null;
   isClickSuppressed: () => boolean;
+  onPocketPointerDown: (e: React.PointerEvent, slotIndex: number) => void;
 }
 
 export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
+  draggedPocketIndex,
   isClickSuppressed,
+  onPocketPointerDown,
 }) => {
   const pockets = useGameStore((s) => s.game.pockets);
   const diamonds = useGameStore((s) => s.game.diamonds);
@@ -96,11 +100,18 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
           const isSelected = selectedPocketIndex === idx;
           const canAfford = diamonds >= cost;
 
+          const isDraggedOrigin = draggedPocketIndex === idx;
+
           return (
             <button
               key={idx}
               type="button"
               data-drop-pocket={idx}
+              onPointerDown={
+                slot.unlocked && slot.item
+                  ? (e) => onPocketPointerDown(e, idx)
+                  : undefined
+              }
               onClick={() => handlePocketTap(idx)}
               className={`relative w-[54px] h-[54px] rounded-2xl flex flex-col items-center justify-center press-scale transition-transform ${
                 slot.unlocked ? 'glass-panel' : 'border border-dashed'
@@ -113,7 +124,7 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
                     : 'var(--cell-locked-border)',
                 background: !slot.unlocked ? 'var(--cell-locked-bg)' : undefined,
                 transform: isSelected ? 'scale(1.05)' : undefined,
-                touchAction: 'manipulation',
+                touchAction: slot.unlocked && slot.item ? 'none' : 'manipulation',
               }}
               aria-label={
                 slot.unlocked
@@ -125,7 +136,10 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
             >
               {slot.unlocked ? (
                 slot.item ? (
-                  <div className="w-[42px] h-[42px] pointer-events-none">
+                  <div
+                    className="w-[42px] h-[42px] pointer-events-none transition-opacity"
+                    style={{ opacity: isDraggedOrigin ? 0.25 : 1 }}
+                  >
                     <ItemArtwork
                       branchId={slot.item.branchId}
                       tier={slot.item.tier}

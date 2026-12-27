@@ -14,7 +14,17 @@ import {
 } from '../engine/grid';
 import { canMergeItems, findMatchingCellKeys } from '../engine/merge';
 import { useGameStore } from '../store/gameStore';
-import type { CellKey, EngineDirection } from '../types/game';
+import type { CellKey, EngineDirection, ItemInstance } from '../types/game';
+
+export interface DragVisualState {
+  sourceKind: 'board' | 'pocket';
+  cellKey?: CellKey;
+  pocketIndex?: number;
+  item: ItemInstance;
+  initX: number;
+  initY: number;
+  pointerType: string;
+}
 
 const PARTICLE_VECTORS = [
   { x: '28px', y: '5px', rot: '102deg' },
@@ -107,8 +117,13 @@ const FloatingCellEffects: React.FC<{ cellSize: number; minRow: number; minCol: 
 FloatingCellEffects.displayName = 'FloatingCellEffects';
 
 interface GameBoardProps {
+  dragVisual: DragVisualState | null;
   isClickSuppressed: () => boolean;
-  onBoardItemPointerDown: (e: React.PointerEvent, cellKey: CellKey) => void;
+  onBoardItemPointerDown: (
+    e: React.PointerEvent,
+    cellKey: CellKey,
+    item: ItemInstance,
+  ) => void;
   onGeneratorPointerDown: (
     e: React.PointerEvent,
     generatorId: string,
@@ -117,6 +132,7 @@ interface GameBoardProps {
 }
 
 export const GameBoard: React.FC<GameBoardProps> = memo(({
+  dragVisual,
   isClickSuppressed,
   onBoardItemPointerDown,
   onGeneratorPointerDown,
@@ -193,17 +209,18 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
 
   // Which item is currently highlighted for matching pairs?
   const activeMatchItem = useMemo(() => {
+    if (dragVisual) return dragVisual.item;
     if (selectedCellKey) return game.items[selectedCellKey] ?? null;
     if (selectedPocketIndex !== null) {
       return game.pockets[selectedPocketIndex]?.item ?? null;
     }
     return null;
-  }, [selectedCellKey, selectedPocketIndex, game.items, game.pockets]);
+  }, [dragVisual, selectedCellKey, selectedPocketIndex, game.items, game.pockets]);
 
   const matchingKeys = useMemo(() => {
-    const exclude = selectedCellKey ?? undefined;
+    const exclude = dragVisual?.cellKey ?? selectedCellKey ?? undefined;
     return new Set<CellKey>(findMatchingCellKeys(game, activeMatchItem, exclude));
-  }, [game, activeMatchItem, selectedCellKey]);
+  }, [game, activeMatchItem, dragVisual?.cellKey, selectedCellKey]);
 
   const hasNoMoves = useMemo(() => {
     if (getEmptyUnlockedCells(game).length > 0) return false;
@@ -242,7 +259,7 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
     if (hasNoMoves) {
       return 'Нет пар — откройте клетку или уберите лишнее';
     }
-    return 'Свайпайте элементы или нажимайте пары';
+    return 'Свайпайте, перетаскивайте или нажимайте пары';
   }, [selectedItem, game.pendingGeneratorBranchId, game.generators.length, game.items, hasNoMoves]);
 
   const pendingBranch = game.pendingGeneratorBranchId
@@ -553,27 +570,36 @@ export const GameBoard: React.FC<GameBoardProps> = memo(({
                   )}
 
                   {/* Item (pure CSS animations) */}
-                  {item && !generator && (
-                    <div
-                      key={item.id}
-                      onPointerDown={(e) => onBoardItemPointerDown(e, cellKey)}
-                      className={`w-[82%] h-[82%] flex items-center justify-center cursor-pointer ${
-                        spawnDelay !== undefined
-                          ? 'animate-item-spawn'
-                          : isMergePop
-                            ? 'animate-item-merge'
-                            : ''
-                      }`}
-                      style={{
-                        touchAction: 'none',
-                        animationDelay: spawnDelay !== undefined ? `${spawnDelay}ms` : undefined,
-                        transform: isSelected ? 'scale(1.08)' : undefined,
-                        transition: 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)',
-                      }}
-                    >
-                      <ItemArtwork branchId={item.branchId} tier={item.tier} />
-                    </div>
-                  )}
+                  {item && !generator && (() => {
+                    const isDraggedOrigin =
+                      dragVisual?.sourceKind === 'board' && dragVisual.cellKey === cellKey;
+                    return (
+                      <div
+                        key={item.id}
+                        onPointerDown={(e) => onBoardItemPointerDown(e, cellKey, item)}
+                        className={`w-[82%] h-[82%] flex items-center justify-center cursor-pointer ${
+                          spawnDelay !== undefined
+                            ? 'animate-item-spawn'
+                            : isMergePop
+                              ? 'animate-item-merge'
+                              : ''
+                        }`}
+                        style={{
+                          touchAction: 'none',
+                          animationDelay: spawnDelay !== undefined ? `${spawnDelay}ms` : undefined,
+                          opacity: isDraggedOrigin ? 0.25 : 1,
+                          transform: isDraggedOrigin
+                            ? 'scale(0.92)'
+                            : isSelected
+                              ? 'scale(1.08)'
+                              : undefined,
+                          transition: 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease',
+                        }}
+                      >
+                        <ItemArtwork branchId={item.branchId} tier={item.tier} />
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             }),
