@@ -104,41 +104,51 @@ export const TopHud: React.FC = memo(() => {
         </div>
       </div>
 
-      {/* Row 2: Record progress bar (GPU scaleX, zero layout thrashing) */}
-      <div className="glass-panel rounded-2xl px-3.5 py-2.5">
-        <div className="flex items-baseline justify-between gap-2 mb-1.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-[17px] font-bold leading-none" style={{ color: 'var(--text-primary)' }}>
-                Шкала рекорда
-              </span>
-              <span
-                className="text-[15px] font-extrabold tabular-nums leading-none"
-                style={{ color: isAtBest ? 'var(--accent-gold)' : 'var(--accent-primary)' }}
-              >
-                {currentScore.toLocaleString('ru-RU')}
-              </span>
-            </div>
+      {/* Row 2: Record progress bar (fixed-height header, GPU scaleX, zero layout shift) */}
+      <div className="glass-panel rounded-2xl px-3.5 py-2">
+        <div className="flex items-center justify-between gap-2 h-4 whitespace-nowrap">
+          <span
+            className="font-display text-[14px] font-bold leading-none shrink-0"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            Шкала рекорда
+          </span>
 
-            {showCombo && (
-              <div
-                className="relative overflow-hidden rounded-full px-2 py-0.5 flex items-center gap-0.5 text-[10.5px] font-black text-white shrink-0"
-                style={{ background: 'var(--accent-primary)' }}
-              >
-                <Flame className="w-3 h-3 relative z-10" />
-                <span className="relative z-10 tabular-nums">×{comboCount}</span>
-                <span
-                  key={lastMergeAt}
-                  className="absolute inset-0 bg-white/30 pointer-events-none animate-combo-drain"
-                  style={{ animationDuration: `${COMBO_WINDOW_MS}ms` }}
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1 text-[12px] font-bold tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-            <Trophy className="w-3.5 h-3.5" style={{ color: 'var(--accent-gold)' }} />
+          <div
+            className="flex items-center gap-1 text-[12px] font-bold tabular-nums leading-none shrink-0"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <Trophy className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-gold)' }} />
             <span>Рекорд: {bestScore.toLocaleString('ru-RU')}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 h-[22px] mt-1 mb-1.5 whitespace-nowrap">
+          <span
+            className="text-[16px] font-extrabold tabular-nums leading-none shrink-0"
+            style={{ color: isAtBest ? 'var(--accent-gold)' : 'var(--accent-primary)' }}
+          >
+            {currentScore.toLocaleString('ru-RU')}
+          </span>
+
+          <div
+            aria-hidden={!showCombo}
+            className={`relative overflow-hidden rounded-full h-5 px-2 flex items-center gap-0.5 text-[10.5px] font-black text-white shrink-0 transition-opacity duration-200 ${
+              showCombo ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+            style={{ background: 'var(--accent-primary)' }}
+          >
+            <Flame className="w-3 h-3 relative z-10 shrink-0" />
+            <span className="relative z-10 tabular-nums leading-none">
+              ×{Math.max(2, comboCount)}
+            </span>
+            {showCombo && (
+              <span
+                key={lastMergeAt}
+                className="absolute inset-0 bg-white/30 pointer-events-none animate-combo-drain"
+                style={{ animationDuration: `${COMBO_WINDOW_MS}ms` }}
+              />
+            )}
           </div>
         </div>
 

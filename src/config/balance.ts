@@ -35,7 +35,7 @@ export const INITIAL_DIAMONDS = 10;
 export const INITIAL_POCKET_SLOTS = 2;
 export const BONUS_CELLS_PER_GENERATOR = 2;
 
-export const COMBO_WINDOW_MS = 3500;
+export const COMBO_WINDOW_MS = 8000;
 export const MAX_COMBO_BONUS_STEPS = 8;
 export const COMBO_STEP_MULTIPLIER = 0.1;
 
