@@ -94,7 +94,7 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
       }}
     >
       {/* Left edge: Reserve Pocket slots */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         {pockets.map((slot, idx) => {
           const cost = getPocketUnlockCost(idx);
           const isSelected = selectedPocketIndex === idx;
@@ -113,7 +113,7 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
                   : undefined
               }
               onClick={() => handlePocketTap(idx)}
-              className={`relative w-[54px] h-[54px] rounded-2xl flex flex-col items-center justify-center press-scale transition-transform ${
+              className={`relative w-[48px] h-[48px] rounded-2xl flex flex-col items-center justify-center press-scale transition-transform ${
                 slot.unlocked ? 'glass-panel' : 'border border-dashed'
               }`}
               style={{
@@ -137,7 +137,7 @@ export const EdgeControls: React.FC<EdgeControlsProps> = memo(({
               {slot.unlocked ? (
                 slot.item ? (
                   <div
-                    className="w-[42px] h-[42px] pointer-events-none transition-opacity"
+                    className="w-[38px] h-[38px] pointer-events-none transition-opacity"
                     style={{ opacity: isDraggedOrigin ? 0.25 : 1 }}
                   >
                     <ItemArtwork

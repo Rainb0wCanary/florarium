@@ -1,21 +1,42 @@
-import React from 'react';
-import { Coins, Gem, Lock, Sparkles, TrendingUp, X } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Coins,
+  Flame,
+  Gem,
+  Lock,
+  Sparkles,
+  TrendingUp,
+  Wand2,
+  X,
+} from 'lucide-react';
 import { GeneratorArtwork } from '../../assets/svg/GeneratorArtwork';
 import {
   BONUS_CELLS_PER_GENERATOR,
+  COMBO_TIME_UPGRADE_STEP_MS,
+  DIAMOND_BLESS_UPGRADE_COST,
+  DIAMOND_COIN_BOOST_COSTS,
+  DIAMOND_COIN_BOOST_STEP,
+  DIAMOND_COIN_CHEST_COST,
+  DIAMOND_COMBO_TIME_COSTS,
+  DIAMOND_CRIT_BOOST_COSTS,
+  DIAMOND_CRIT_BOOST_STEP,
   DIAMOND_EXCHANGE_AMOUNT,
+  DIAMOND_HIGH_SPAWN_COST,
   GENERATOR_PURCHASE_BONUS_DIAMONDS,
+  getCoinChestReward,
   getCritChanceForLevel,
   getDiamondExchangeCost,
+  getEffectiveComboWindowMs,
   getMinTierForLevel,
 } from '../../config/balance';
 import { getBranchByIndex } from '../../config/branches';
 import { getThemeDefinition } from '../../config/themes';
 import {
+  getDiamondUpgradeNextCost,
   getGeneratorUnlockStatus,
   getGeneratorUpgradeInfo,
   getNextAvailableBranchIndex,
-} from '../../engine/generator';
+} from '../../engine';
 import { useGameStore } from '../../store/gameStore';
 
 export const GeneratorShopModal: React.FC = () => {
@@ -23,15 +44,33 @@ export const GeneratorShopModal: React.FC = () => {
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const buyNewGenerator = useGameStore((s) => s.buyNewGenerator);
   const exchangeDiamonds = useGameStore((s) => s.exchangeDiamonds);
+  const purchaseDiamondUpgrade = useGameStore((s) => s.purchaseDiamondUpgrade);
+  const purchaseCoinChest = useGameStore((s) => s.purchaseCoinChest);
+  const purchaseHighSpawn = useGameStore((s) => s.purchaseHighSpawn);
+  const purchaseBlessUpgrade = useGameStore((s) => s.purchaseBlessUpgrade);
   const upgradeCrit = useGameStore((s) => s.upgradeCrit);
   const upgradeMinTier = useGameStore((s) => s.upgradeMinTier);
   const isDark = getThemeDefinition(game.cosmetics.activeThemeId).isDark;
+
+  const [activeTab, setActiveTab] = useState<'generators' | 'diamonds'>('generators');
 
   const exchangeCost = getDiamondExchangeCost(
     game.unlockedBranchIndices.length,
     game.stats.purchasedCellsCount,
   );
   const canExchange = game.coins >= exchangeCost;
+
+  const coinChestReward = getCoinChestReward(
+    game.unlockedBranchIndices.length,
+    game.stats.purchasedCellsCount,
+  );
+  const coinBoostCost = getDiamondUpgradeNextCost(game, 'coinBoost');
+  const comboTimeCost = getDiamondUpgradeNextCost(game, 'comboTime');
+  const critBoostCost = getDiamondUpgradeNextCost(game, 'critBoost');
+  const hasEmptyCell =
+    game.unlockedCells.length >
+    game.generators.length + Object.keys(game.items).length;
+  const hasBoardItems = Object.keys(game.items).length > 0;
 
   const nextIdx = getNextAvailableBranchIndex(game);
   const showUpTo = Math.max(7, nextIdx + 1);
@@ -50,10 +89,12 @@ export const GeneratorShopModal: React.FC = () => {
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b" style={{ borderColor: 'var(--tray-border)' }}>
           <div>
             <h2 className="font-display text-[26px] font-bold leading-none">
-              Генераторы
+              {activeTab === 'generators' ? 'Генераторы' : 'Алмазная лавка'}
             </h2>
             <p className="text-[12px] font-semibold mt-1" style={{ color: 'var(--text-secondary)' }}>
-              Новый генератор дарит +{BONUS_CELLS_PER_GENERATOR} клетки и +{GENERATOR_PURCHASE_BONUS_DIAMONDS} 💎
+              {activeTab === 'generators'
+                ? `Новый генератор дарит +${BONUS_CELLS_PER_GENERATOR} клетки и +${GENERATOR_PURCHASE_BONUS_DIAMONDS} 💎`
+                : `У вас ${game.diamonds.toLocaleString('ru-RU')} 💎 — тратьте на усиления и бонусы`}
             </p>
           </div>
           <button
@@ -67,6 +108,331 @@ export const GeneratorShopModal: React.FC = () => {
           </button>
         </div>
 
+        {/* Mode switch tabs */}
+        <div className="grid grid-cols-2 gap-2 px-4 pt-3 pb-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('generators')}
+            className="press-scale rounded-2xl py-2 px-3 text-[13px] font-extrabold border transition-colors"
+            style={{
+              background:
+                activeTab === 'generators'
+                  ? 'var(--accent-primary)'
+                  : 'var(--cell-open-bg)',
+              borderColor:
+                activeTab === 'generators'
+                  ? 'var(--accent-primary)'
+                  : 'var(--tray-border)',
+              color: activeTab === 'generators' ? '#FFFFFF' : 'var(--text-primary)',
+            }}
+          >
+            Генераторы
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('diamonds')}
+            className="press-scale rounded-2xl py-2 px-3 text-[13px] font-extrabold border transition-colors flex items-center justify-center gap-1.5"
+            style={{
+              background:
+                activeTab === 'diamonds'
+                  ? 'var(--accent-secondary)'
+                  : 'var(--cell-open-bg)',
+              borderColor:
+                activeTab === 'diamonds'
+                  ? 'var(--accent-secondary)'
+                  : 'var(--tray-border)',
+              color: activeTab === 'diamonds' ? '#FFFFFF' : 'var(--text-primary)',
+            }}
+          >
+            <Gem className="w-3.5 h-3.5" />
+            <span>Алмазная лавка</span>
+          </button>
+        </div>
+
+        {activeTab === 'diamonds' ? (
+          <div className="sheet-scroll flex-1 p-4 flex flex-col gap-3">
+            <h3 className="text-[12.5px] font-extrabold px-1" style={{ color: 'var(--text-secondary)' }}>
+              Постоянные усиления сада
+            </h3>
+
+            {/* 1. Coin Boost */}
+            <div
+              className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: 'var(--tray-border)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    background: 'var(--card-inner-bg)',
+                    borderColor: 'var(--tray-border)',
+                  }}
+                >
+                  <Coins className="w-5 h-5" style={{ color: 'var(--accent-gold)' }} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-[14px] font-extrabold leading-tight">
+                      Золотое цветение
+                    </h4>
+                    <span className="text-[11px] font-extrabold" style={{ color: 'var(--accent-gold)' }}>
+                      {game.diamondUpgrades.coinBoostLevel}/{DIAMOND_COIN_BOOST_COSTS.length}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    +{Math.round(game.diamondUpgrades.coinBoostLevel * DIAMOND_COIN_BOOST_STEP * 100)}% монет за слияния (+{Math.round(DIAMOND_COIN_BOOST_STEP * 100)}% за ур.)
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={coinBoostCost === null || game.diamonds < coinBoostCost}
+                onClick={() => purchaseDiamondUpgrade('coinBoost')}
+                className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                style={{ background: 'var(--accent-secondary)' }}
+              >
+                {coinBoostCost !== null ? (
+                  <>
+                    <Gem className="w-3.5 h-3.5" />
+                    <span className="tabular-nums">{coinBoostCost}</span>
+                  </>
+                ) : (
+                  <span>Макс</span>
+                )}
+              </button>
+            </div>
+
+            {/* 2. Combo Window Boost */}
+            <div
+              className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: 'var(--tray-border)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    background: 'var(--card-inner-bg)',
+                    borderColor: 'var(--tray-border)',
+                  }}
+                >
+                  <Flame className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-[14px] font-extrabold leading-tight">
+                      Вечный огонёк
+                    </h4>
+                    <span className="text-[11px] font-extrabold" style={{ color: 'var(--accent-primary)' }}>
+                      {game.diamondUpgrades.comboTimeLevel}/{DIAMOND_COMBO_TIME_COSTS.length}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    Сейчас {(getEffectiveComboWindowMs(game.diamondUpgrades.comboTimeLevel) / 1000).toFixed(1).replace('.0', '')} с (+{(COMBO_TIME_UPGRADE_STEP_MS / 1000).toFixed(1)} с за ур.)
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={comboTimeCost === null || game.diamonds < comboTimeCost}
+                onClick={() => purchaseDiamondUpgrade('comboTime')}
+                className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                style={{ background: 'var(--accent-secondary)' }}
+              >
+                {comboTimeCost !== null ? (
+                  <>
+                    <Gem className="w-3.5 h-3.5" />
+                    <span className="tabular-nums">{comboTimeCost}</span>
+                  </>
+                ) : (
+                  <span>Макс</span>
+                )}
+              </button>
+            </div>
+
+            {/* 3. Global Crit Boost */}
+            <div
+              className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: 'var(--tray-border)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    background: 'var(--card-inner-bg)',
+                    borderColor: 'var(--tray-border)',
+                  }}
+                >
+                  <Sparkles className="w-5 h-5" style={{ color: 'var(--accent-mint)' }} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-[14px] font-extrabold leading-tight">
+                      Дар фортуны
+                    </h4>
+                    <span className="text-[11px] font-extrabold" style={{ color: 'var(--accent-mint)' }}>
+                      {game.diamondUpgrades.critBoostLevel}/{DIAMOND_CRIT_BOOST_COSTS.length}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    +{Math.round(game.diamondUpgrades.critBoostLevel * DIAMOND_CRIT_BOOST_STEP * 100)}% к крит-спавну всех генераторов (+{Math.round(DIAMOND_CRIT_BOOST_STEP * 100)}% за ур.)
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={critBoostCost === null || game.diamonds < critBoostCost}
+                onClick={() => purchaseDiamondUpgrade('critBoost')}
+                className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                style={{ background: 'var(--accent-secondary)' }}
+              >
+                {critBoostCost !== null ? (
+                  <>
+                    <Gem className="w-3.5 h-3.5" />
+                    <span className="tabular-nums">{critBoostCost}</span>
+                  </>
+                ) : (
+                  <span>Макс</span>
+                )}
+              </button>
+            </div>
+
+            <h3 className="text-[12.5px] font-extrabold px-1 pt-2" style={{ color: 'var(--text-secondary)' }}>
+              Мгновенные бустеры
+            </h3>
+
+            {/* Coin Chest */}
+            <div
+              className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: 'var(--tray-border)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    background: 'var(--card-inner-bg)',
+                    borderColor: 'var(--tray-border)',
+                  }}
+                >
+                  <Coins className="w-5 h-5" style={{ color: 'var(--accent-gold)' }} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-[14px] font-extrabold leading-tight">
+                    Сундук монет
+                  </h4>
+                  <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    Мгновенно +{coinChestReward.toLocaleString('ru-RU')} монет
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={game.diamonds < DIAMOND_COIN_CHEST_COST}
+                onClick={purchaseCoinChest}
+                className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                style={{ background: 'var(--accent-gold)' }}
+              >
+                <Gem className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{DIAMOND_COIN_CHEST_COST}</span>
+              </button>
+            </div>
+
+            {/* High-tier Spawn */}
+            <div
+              className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: 'var(--tray-border)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    background: 'var(--card-inner-bg)',
+                    borderColor: 'var(--tray-border)',
+                  }}
+                >
+                  <Sparkles className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-[14px] font-extrabold leading-tight">
+                    Звёздный дождь
+                  </h4>
+                  <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    Создаёт предмет высокого тира на пустой клетке
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={game.diamonds < DIAMOND_HIGH_SPAWN_COST || !hasEmptyCell}
+                onClick={purchaseHighSpawn}
+                className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                style={{ background: 'var(--accent-primary)' }}
+              >
+                <Gem className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{DIAMOND_HIGH_SPAWN_COST}</span>
+              </button>
+            </div>
+
+            {/* Bless Upgrade */}
+            <div
+              className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: 'var(--tray-border)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    background: 'var(--card-inner-bg)',
+                    borderColor: 'var(--tray-border)',
+                  }}
+                >
+                  <Wand2 className="w-5 h-5" style={{ color: 'var(--accent-secondary)' }} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-[14px] font-extrabold leading-tight">
+                    Благословение сада
+                  </h4>
+                  <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    Повышает тир одного из лучших предметов на поле (+1)
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={game.diamonds < DIAMOND_BLESS_UPGRADE_COST || !hasBoardItems}
+                onClick={purchaseBlessUpgrade}
+                className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                style={{ background: 'var(--accent-secondary)' }}
+              >
+                <Gem className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{DIAMOND_BLESS_UPGRADE_COST}</span>
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="sheet-scroll flex-1 p-4 flex flex-col gap-3">
           {/* Coin-to-Diamond exchange card */}
           <div
@@ -278,6 +644,7 @@ export const GeneratorShopModal: React.FC = () => {
             );
           })}
         </div>
+        )}
       </section>
     </div>
   );

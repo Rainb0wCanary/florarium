@@ -37,6 +37,14 @@ export function getAchievementCurrentValue(
       );
     case 'cell_buyer':
       return state.stats.purchasedCellsCount;
+    case 'stylist':
+      return (
+        state.cosmetics.unlockedThemes.length +
+        state.cosmetics.unlockedFrames.length +
+        state.cosmetics.unlockedSparkles.length
+      );
+    case 'diamond_patron':
+      return state.stats.diamondShopPurchases ?? 0;
   }
 }
 

@@ -32,12 +32,31 @@ export const CELL_LAYER_UNLOCK_COSTS: readonly number[] = [
 
 export const INITIAL_COINS = 0;
 export const INITIAL_DIAMONDS = 10;
-export const INITIAL_POCKET_SLOTS = 2;
+export const INITIAL_POCKET_SLOTS = 4;
 export const BONUS_CELLS_PER_GENERATOR = 2;
 
 export const COMBO_WINDOW_MS = 8000;
+export const COMBO_TIME_UPGRADE_STEP_MS = 1500;
 export const MAX_COMBO_BONUS_STEPS = 8;
 export const COMBO_STEP_MULTIPLIER = 0.1;
+
+export const DIAMOND_COIN_BOOST_COSTS: readonly number[] = [
+  25, 45, 70, 100, 140, 190, 250, 320, 410, 520,
+];
+export const DIAMOND_COIN_BOOST_STEP = 0.1;
+
+export const DIAMOND_COMBO_TIME_COSTS: readonly number[] = [
+  30, 55, 90, 135, 195, 270,
+];
+
+export const DIAMOND_CRIT_BOOST_COSTS: readonly number[] = [
+  35, 65, 105, 155, 220, 300, 400, 520,
+];
+export const DIAMOND_CRIT_BOOST_STEP = 0.03;
+
+export const DIAMOND_COIN_CHEST_COST = 20;
+export const DIAMOND_HIGH_SPAWN_COST = 35;
+export const DIAMOND_BLESS_UPGRADE_COST = 60;
 
 export const ITEMS_PER_RANK = 12;
 
@@ -49,7 +68,7 @@ export const MIN_TIER_LEVELS: readonly number[] = [1, 2, 3, 4, 5, 6];
 
 export const DEFAULT_RECORD_TARGET = 100;
 
-export const POCKET_UNLOCK_COSTS: readonly number[] = [10, 25];
+export const POCKET_UNLOCK_COSTS: readonly number[] = [10, 25, 65, 130];
 
 export const GENERATOR_PURCHASE_BONUS_DIAMONDS = 5;
 export const DIAMOND_EXCHANGE_AMOUNT = 5;
@@ -76,11 +95,39 @@ export function getComboMultiplier(comboCount: number): number {
   return 1 + bonusSteps * COMBO_STEP_MULTIPLIER;
 }
 
-export function getMergeCoins(newTier: number, comboCount: number): number {
+export function getEffectiveComboWindowMs(comboTimeLevel: number = 0): number {
+  const safeLevel = Math.max(0, Math.min(comboTimeLevel, DIAMOND_COMBO_TIME_COSTS.length));
+  return COMBO_WINDOW_MS + safeLevel * COMBO_TIME_UPGRADE_STEP_MS;
+}
+
+export function getDiamondCoinBoostMultiplier(coinBoostLevel: number = 0): number {
+  const safeLevel = Math.max(0, Math.min(coinBoostLevel, DIAMOND_COIN_BOOST_COSTS.length));
+  return 1 + safeLevel * DIAMOND_COIN_BOOST_STEP;
+}
+
+export function getDiamondCritBonus(critBoostLevel: number = 0): number {
+  const safeLevel = Math.max(0, Math.min(critBoostLevel, DIAMOND_CRIT_BOOST_COSTS.length));
+  return safeLevel * DIAMOND_CRIT_BOOST_STEP;
+}
+
+export function getCoinChestReward(
+  unlockedBranchesCount: number,
+  purchasedCellsCount: number,
+): number {
+  const base = getDiamondExchangeCost(unlockedBranchesCount, purchasedCellsCount);
+  return Math.max(1500, Math.round(base * 4));
+}
+
+export function getMergeCoins(
+  newTier: number,
+  comboCount: number,
+  coinBoostLevel: number = 0,
+): number {
   const comboMult = getComboMultiplier(comboCount);
+  const coinBoost = getDiamondCoinBoostMultiplier(coinBoostLevel);
   return Math.max(
     2,
-    Math.round(2.0 * Math.pow(1.42, Math.max(0, newTier - 1)) * comboMult),
+    Math.round(2.0 * Math.pow(1.42, Math.max(0, newTier - 1)) * comboMult * coinBoost),
   );
 }
 

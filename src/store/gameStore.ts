@@ -5,12 +5,17 @@ import { getBranchDefinition, getItemDisplayName } from '../config/branches';
 import { SPARKLE_STYLES, getThemeDefinition } from '../config/themes';
 import {
   activateGenerator,
+  buyDiamondBlessUpgrade,
+  buyDiamondCoinChest,
+  buyDiamondHighSpawn,
+  buyDiamondUpgrade,
   buyGenerator,
   claimAchievementReward,
   createInitialState,
   deleteBoardItem,
   deletePocketItem,
   exchangeCoinsForDiamonds,
+  type DiamondUpgradeKind,
   executeBoardInteraction,
   executeDirectionalSwipe,
   exportSaveString,
@@ -143,6 +148,10 @@ export interface GameStore {
   confirmDelete: () => void;
   buyNewGenerator: (branchIndex: number) => boolean;
   exchangeDiamonds: () => boolean;
+  purchaseDiamondUpgrade: (kind: DiamondUpgradeKind) => boolean;
+  purchaseCoinChest: () => boolean;
+  purchaseHighSpawn: () => boolean;
+  purchaseBlessUpgrade: () => boolean;
   upgradeCrit: (generatorId: string) => void;
   upgradeMinTier: (generatorId: string) => void;
   unlockPocket: (slotIndex: number) => void;
@@ -771,6 +780,95 @@ export const useGameStore = create<GameStore>((set, get) => {
       soundEngine.playDiscovery();
       commitState(res.state);
       pushToast(`Обмен: +${res.event.diamondsGained} 💎`, 'gold');
+      return true;
+    },
+
+    purchaseDiamondUpgrade: (kind) => {
+      soundEngine.unlock();
+      const res = buyDiamondUpgrade(get().game, kind);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов', 'info');
+        }
+        return false;
+      }
+      soundEngine.playUnlock();
+      commitState(res.state);
+      const label =
+        kind === 'coinBoost'
+          ? `Золотое цветение: ур. ${res.event.newLevel}`
+          : kind === 'comboTime'
+            ? `Вечный огонёк: ур. ${res.event.newLevel}`
+            : `Дар фортуны: ур. ${res.event.newLevel}`;
+      pushToast(label, 'gold');
+      return true;
+    },
+
+    purchaseCoinChest: () => {
+      soundEngine.unlock();
+      const res = buyDiamondCoinChest(get().game);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов', 'info');
+        }
+        return false;
+      }
+      soundEngine.playDiscovery();
+      commitState(res.state);
+      pushToast(
+        `Сундук монет: +${res.event.coinsAwarded.toLocaleString('ru-RU')} 🪙`,
+        'gold',
+      );
+      return true;
+    },
+
+    purchaseHighSpawn: () => {
+      soundEngine.unlock();
+      const res = buyDiamondHighSpawn(get().game);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов', 'info');
+        } else if (res.reason === 'BOARD_FULL') {
+          pushToast('Нет свободных клеток на поле', 'info');
+        }
+        return false;
+      }
+      soundEngine.playDiscovery();
+      commitState(res.state);
+      const itemName = getItemDisplayName(res.event.item.branchId, res.event.item.tier);
+      pushToast(`Звёздный дождь: ${itemName}!`, 'gold');
+      if (res.event.discovery) {
+        pushToast(
+          `Новое открытие: ${itemName} (+${res.event.discovery.diamondsAwarded} 💎)`,
+          'gold',
+        );
+      }
+      set({ activeModal: null });
+      return true;
+    },
+
+    purchaseBlessUpgrade: () => {
+      soundEngine.unlock();
+      const res = buyDiamondBlessUpgrade(get().game);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов', 'info');
+        } else if (res.reason === 'NO_ITEMS_ON_BOARD') {
+          pushToast('На поле пока нет предметов для улучшения', 'info');
+        }
+        return false;
+      }
+      soundEngine.playAchievement();
+      commitState(res.state);
+      const itemName = getItemDisplayName(res.event.item.branchId, res.event.item.tier);
+      pushToast(`Благословение сада: ${itemName}!`, 'gold');
+      if (res.event.discovery) {
+        pushToast(
+          `Новое открытие: ${itemName} (+${res.event.discovery.diamondsAwarded} 💎)`,
+          'gold',
+        );
+      }
+      set({ activeModal: null });
       return true;
     },
 

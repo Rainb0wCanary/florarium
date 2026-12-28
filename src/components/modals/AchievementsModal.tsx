@@ -21,6 +21,8 @@ const CATEGORIES: AchievementCategory[] = [
   'pure_play',
   'merge_master',
   'rhythm',
+  'stylist',
+  'diamond_patron',
 ];
 
 export const AchievementsModal: React.FC = () => {
@@ -153,6 +155,7 @@ export const AchievementsModal: React.FC = () => {
               <Trophy className="w-3.5 h-3.5" style={{ color: 'var(--accent-gold)' }} />
               <span>
                 {claimedCount} / {ACHIEVEMENTS.length} · Рекорд: {game.bestRecordScore.toLocaleString('ru-RU')}
+                {game.stats.maxCombo >= 2 ? ` · 🔥 ×${game.stats.maxCombo}` : ''}
               </span>
             </p>
           </div>

@@ -4,6 +4,13 @@ import {
   getNewlyCompletedAchievements,
 } from '../achievements';
 import {
+  buyDiamondBlessUpgrade,
+  buyDiamondCoinChest,
+  buyDiamondHighSpawn,
+  buyDiamondUpgrade,
+} from '../diamondShop';
+import { getItemDisplayName, getRankInfo } from '../../config/branches';
+import {
   moveBoardItemToPocket,
   movePocketItemToBoard,
   unlockPocketSlot,
@@ -77,6 +84,7 @@ describe('achievements, pockets, and save serialization', () => {
         uniqueDiscoveredCount: 2,
         purchasedCellsCount: 3,
         totalDeletions: 1,
+        diamondShopPurchases: 2,
       },
     };
 
@@ -216,5 +224,45 @@ describe('achievements, pockets, and save serialization', () => {
       migrated!.generators.some((g) => g.branchId === 'sakura') ||
       migrated!.pendingGeneratorBranchId === 'sakura';
     expect(hasSakura).toBe(true);
+  });
+
+  it('supports diamond shop permanent upgrades, coin chest, high spawn, bless upgrade, and prestige relic names', () => {
+    let state = {
+      ...createInitialState(),
+      diamonds: 500,
+      highestTierByBranch: { sakura: 8 },
+      generators: [
+        { id: 'gen_sakura', branchId: 'sakura', cellKey: '0,3' as const, critLevel: 0, minTierLevel: 0 },
+      ],
+      pendingGeneratorBranchId: null,
+    };
+
+    const up1 = buyDiamondUpgrade(state, 'coinBoost');
+    expect(up1.ok).toBe(true);
+    expect(up1.state.diamondUpgrades.coinBoostLevel).toBe(1);
+    expect(up1.state.stats.diamondShopPurchases).toBe(1);
+
+    const up2 = buyDiamondUpgrade(up1.state, 'comboTime');
+    expect(up2.ok).toBe(true);
+    expect(up2.state.diamondUpgrades.comboTimeLevel).toBe(1);
+
+    const chest = buyDiamondCoinChest(up2.state);
+    expect(chest.ok).toBe(true);
+    expect(chest.state.coins).toBeGreaterThanOrEqual(1500);
+
+    const spawn = buyDiamondHighSpawn(chest.state, () => 0, 1000);
+    expect(spawn.ok).toBe(true);
+    expect(spawn.event?.item.tier).toBe(6);
+
+    const bless = buyDiamondBlessUpgrade(spawn.state, () => 0, 2000);
+    expect(bless.ok).toBe(true);
+    expect(bless.event?.item.tier).toBe(7);
+    expect(bless.state.stats.diamondShopPurchases).toBe(5);
+
+    // Prestige items (tier >= 13) have distinct relic names and symbol emblems
+    const rank1 = getRankInfo(13);
+    expect(rank1.emblem).toBe('✿');
+    expect(getItemDisplayName('sakura', 13)).toBe('Росинка эфира (Пастельный)');
+    expect(getItemDisplayName('sakura', 24)).toBe('Венец мироздания (Пастельный)');
   });
 });

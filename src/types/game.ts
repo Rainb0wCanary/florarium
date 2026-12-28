@@ -58,10 +58,33 @@ export type ThemeId =
   | 'morning_peony'
   | 'lavender_sunset'
   | 'mint_cream'
-  | 'night_velvet';
+  | 'night_velvet'
+  | 'rose_quartz'
+  | 'ocean_mist'
+  | 'golden_amber'
+  | 'cosmic_aurora';
 
-export type FrameStyleId = 'porcelain' | 'gold_filigree' | 'crystal_facet';
-export type SparkleStyleId = 'petals' | 'stardust' | 'pearls';
+export type FrameStyleId =
+  | 'porcelain'
+  | 'gold_filigree'
+  | 'crystal_facet'
+  | 'rose_gold'
+  | 'emerald_jade'
+  | 'starlight_halo';
+
+export type SparkleStyleId =
+  | 'petals'
+  | 'stardust'
+  | 'pearls'
+  | 'fireflies'
+  | 'sakura_storm'
+  | 'aurora_prism';
+
+export interface DiamondUpgrades {
+  coinBoostLevel: number;
+  comboTimeLevel: number;
+  critBoostLevel: number;
+}
 
 export interface CosmeticState {
   activeThemeId: ThemeId;
@@ -78,6 +101,7 @@ export interface GameStats {
   uniqueDiscoveredCount: number;
   purchasedCellsCount: number;
   totalDeletions: number;
+  diamondShopPurchases: number;
 }
 
 export interface GameState {
@@ -99,6 +123,7 @@ export interface GameState {
   unlockedBranchIndices: number[];
   claimedAchievements: Record<string, boolean>;
   stats: GameStats;
+  diamondUpgrades: DiamondUpgrades;
   cosmetics: CosmeticState;
   soundEnabled: boolean;
   highlightPairsEnabled: boolean;
@@ -115,7 +140,9 @@ export type AchievementCategory =
   | 'rhythm'
   | 'high_tier'
   | 'upgrades'
-  | 'cell_buyer';
+  | 'cell_buyer'
+  | 'stylist'
+  | 'diamond_patron';
 
 export interface AchievementReward {
   diamonds: number;

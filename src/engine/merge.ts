@@ -1,7 +1,7 @@
 import {
-  COMBO_WINDOW_MS,
   getComboMilestoneDiamonds,
   getDiscoveryDiamonds,
+  getEffectiveComboWindowMs,
   getHighTierMergeDiamonds,
   getMergeCoins,
   getMergeScore,
@@ -111,11 +111,18 @@ export function applyMergeOutcome(
   newBest: boolean;
   discovery: DiscoveryEvent | null;
 } {
+  const comboWindowMs = getEffectiveComboWindowMs(
+    baseState.diamondUpgrades?.comboTimeLevel ?? 0,
+  );
   const isComboContinued =
-    baseState.lastMergeAt > 0 && now - baseState.lastMergeAt <= COMBO_WINDOW_MS;
+    baseState.lastMergeAt > 0 && now - baseState.lastMergeAt <= comboWindowMs;
   const comboCount = isComboContinued ? baseState.comboCount + 1 : 1;
 
-  const coinsEarned = getMergeCoins(newTier, comboCount);
+  const coinsEarned = getMergeCoins(
+    newTier,
+    comboCount,
+    baseState.diamondUpgrades?.coinBoostLevel ?? 0,
+  );
   const scoreEarned = getMergeScore(newTier, comboCount);
   const bonusDiamonds =
     getHighTierMergeDiamonds(newTier) + getComboMilestoneDiamonds(comboCount);

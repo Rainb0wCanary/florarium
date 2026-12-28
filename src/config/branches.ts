@@ -331,6 +331,24 @@ const RANK_COLORS = [
   '#66BFA3',
 ];
 
+const RANK_EMBLEMS = ['', '✿', '◈', '❖', '✦', '☽'];
+
+/** Unique relic/artifact names for Prestige ranks (tier >= 13) */
+export const PRESTIGE_ITEM_NAMES: readonly string[] = [
+  'Росинка эфира',
+  'Крылатый росток',
+  'Хрустальный лотос',
+  'Амулет лепестков',
+  'Флакон звёздной пыли',
+  'Небесная бабочка',
+  'Солнечный компас',
+  'Диадема флоры',
+  'Часы вечности',
+  'Фонарь света',
+  'Хрустальная арфа',
+  'Венец мироздания',
+];
+
 export function toRoman(num: number): string {
   if (num <= 0) return '';
   const pairs: [number, string][] = [
@@ -430,6 +448,7 @@ export interface RankInfo {
   formIndex: number;
   rankName: string;
   shortBadge: string;
+  emblem: string;
   rankColor: string;
   hasAura: boolean;
   hasSparkles: boolean;
@@ -443,13 +462,16 @@ export function getRankInfo(tier: number): RankInfo {
 
   let rankName: string;
   let shortBadge = '';
+  let emblem = '';
   if (rankIndex < RANK_NAMES.length) {
     rankName = RANK_NAMES[rankIndex];
-    shortBadge = rankIndex === 0 ? '' : toRoman(rankIndex);
+    emblem = RANK_EMBLEMS[rankIndex] ?? '';
+    shortBadge = emblem;
   } else {
     const eternalNum = rankIndex - RANK_NAMES.length + 1;
     rankName = `Сияющий ${toRoman(eternalNum)}`;
-    shortBadge = `✦${toRoman(eternalNum)}`;
+    emblem = '♛';
+    shortBadge = eternalNum === 1 ? '♛' : `♛${toRoman(eternalNum)}`;
   }
 
   const rankColor =
@@ -462,6 +484,7 @@ export function getRankInfo(tier: number): RankInfo {
     formIndex,
     rankName,
     shortBadge,
+    emblem,
     rankColor,
     hasAura: rankIndex >= 1,
     hasSparkles: rankIndex >= 2,
@@ -472,7 +495,9 @@ export function getRankInfo(tier: number): RankInfo {
 export function getItemDisplayName(branchId: string, tier: number): string {
   const branch = getBranchDefinition(branchId);
   const rank = getRankInfo(tier);
-  const baseName = branch.itemNames[rank.formIndex] ?? branch.itemNames[0];
-  if (rank.rankIndex === 0) return baseName;
-  return `${baseName} (${rank.rankName})`;
+  if (rank.rankIndex === 0) {
+    return branch.itemNames[rank.formIndex] ?? branch.itemNames[0];
+  }
+  const prestigeName = PRESTIGE_ITEM_NAMES[rank.formIndex] ?? PRESTIGE_ITEM_NAMES[0];
+  return `${prestigeName} (${rank.rankName})`;
 }

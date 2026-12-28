@@ -5,4 +5,5 @@ export * from './deletion';
 export * from './pocket';
 export * from './achievements';
 export * from './cosmetics';
+export * from './diamondShop';
 export * from './serialization';

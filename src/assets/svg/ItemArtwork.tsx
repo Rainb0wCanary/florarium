@@ -1089,6 +1089,303 @@ function renderFamilyForm(
   }
 }
 
+function renderPrestigeForm(
+  formIndex: number,
+  rankIndex: number,
+  p: BranchPalette,
+  rankColor: string,
+  gid: string,
+): React.ReactNode {
+  const g1 = `url(#${gid}-g1)`;
+  const g2 = `url(#${gid}-g2)`;
+  const g3 = `url(#${gid}-g3)`;
+  const gRank = `url(#${gid}-grank)`;
+  const stroke = p.deep;
+
+  // Higher prestige ranks add a subtle crystalline crest halo behind the relic
+  const rankCrest =
+    rankIndex >= 2 ? (
+      <g opacity="0.55">
+        {rankIndex % 3 === 2 && (
+          <polygon
+            points="32,4 56,18 56,46 32,60 8,46 8,18"
+            fill="none"
+            stroke={rankColor}
+            strokeWidth="1.2"
+          />
+        )}
+        {rankIndex % 3 === 0 && (
+          <polygon
+            points="32,3 41,21 60,32 41,43 32,61 23,43 4,32 23,21"
+            fill="none"
+            stroke={rankColor}
+            strokeWidth="1.15"
+          />
+        )}
+        {rankIndex % 3 === 1 && (
+          <circle
+            cx="32"
+            cy="32"
+            r="27"
+            fill="none"
+            stroke={rankColor}
+            strokeWidth="1.2"
+            strokeDasharray="4 3"
+          />
+        )}
+      </g>
+    ) : null;
+
+  let body: React.ReactNode;
+  switch (formIndex) {
+    case 0: // Росинка эфира
+      body = (
+        <g>
+          <ellipse cx="32" cy="54" rx="14" ry="4" fill={p.glow} />
+          <path
+            d="M32 10 L46 32 L32 52 L18 32 Z"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <path d="M32 10 L39 32 L32 52 L25 32 Z" fill={g2} opacity="0.85" />
+          <circle cx="32" cy="32" r="5" fill="#FFFDF5" opacity="0.9" />
+          <circle cx="15" cy="24" r="2.6" fill={g3} stroke={stroke} strokeWidth="0.8" />
+          <circle cx="49" cy="39" r="2.2" fill={g1} stroke={stroke} strokeWidth="0.8" />
+        </g>
+      );
+      break;
+    case 1: // Крылатый росток
+      body = (
+        <g>
+          <ellipse cx="32" cy="54" rx="15" ry="4" fill={p.glow} />
+          <path d="M32 52 L32 24" stroke={rankColor} strokeWidth="3.2" strokeLinecap="round" />
+          <path
+            d="M32 36 C19 35 10 26 11 16 C21 17 29 24 32 36 Z"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.4"
+          />
+          <path
+            d="M32 36 C45 35 54 26 53 16 C43 17 35 24 32 36 Z"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.4"
+          />
+          <path d="M16 21 C22 23 26 27 29 32" stroke="#FFF" strokeOpacity="0.65" strokeWidth="1.5" fill="none" />
+          <path d="M48 21 C42 23 38 27 35 32" stroke="#FFF" strokeOpacity="0.65" strokeWidth="1.5" fill="none" />
+          <polygon points="32,12 37,21 32,27 27,21" fill="#FFF6C4" stroke={stroke} strokeWidth="1.2" />
+        </g>
+      );
+      break;
+    case 2: // Хрустальный лотос
+      body = (
+        <g>
+          <ellipse cx="32" cy="52" rx="18" ry="4.5" fill={p.glow} />
+          <path d="M32 48 L12 36 L22 28 Z" fill={g1} stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M32 48 L52 36 L42 28 Z" fill={g1} stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M32 48 L18 22 L32 26 Z" fill={gRank} stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M32 48 L46 22 L32 26 Z" fill={gRank} stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" />
+          <polygon points="32,11 40,30 32,48 24,30" fill={g2} stroke={stroke} strokeWidth="1.4" strokeLinejoin="round" />
+          <circle cx="32" cy="31" r="4.2" fill="#FFF6C4" stroke={rankColor} strokeWidth="1" />
+        </g>
+      );
+      break;
+    case 3: // Амулет лепестков
+      body = (
+        <g>
+          <circle cx="32" cy="14" r="4.5" fill="none" stroke={rankColor} strokeWidth="2.4" />
+          <circle cx="32" cy="36" r="17" fill={gRank} stroke={stroke} strokeWidth="1.6" />
+          <circle cx="32" cy="36" r="12.5" fill={p.light} stroke={rankColor} strokeWidth="1.4" />
+          {[0, 72, 144, 216, 288].map((deg) => {
+            const rad = (deg * Math.PI) / 180;
+            const cx = 32 + Math.cos(rad) * 7.2;
+            const cy = 36 + Math.sin(rad) * 7.2;
+            return <circle key={deg} cx={cx} cy={cy} r="3.6" fill={g1} stroke={stroke} strokeWidth="0.9" />;
+          })}
+          <polygon points="32,29 36.5,36 32,43 27.5,36" fill="#FFF6C4" stroke={stroke} strokeWidth="1" />
+        </g>
+      );
+      break;
+    case 4: // Флакон звёздной пыли
+      body = (
+        <g>
+          <ellipse cx="32" cy="55" rx="15" ry="4" fill={p.glow} />
+          <polygon points="27,11 37,11 35,19 29,19" fill="#FFE699" stroke={stroke} strokeWidth="1.3" />
+          <rect x="25" y="18" width="14" height="4.5" rx="2" fill={g3} stroke={stroke} strokeWidth="1.2" />
+          <path
+            d="M27 22.5 L37 22.5 L49 38 C51 46 44 53 32 53 C20 53 13 46 15 38 Z"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path d="M18 41 C24 37 40 44 46 39 C47 46 41 51 32 51 C23 51 17 46 18 41 Z" fill={g2} opacity="0.85" />
+          <path d="M32 31 L33.8 35.2 L38 37 L33.8 38.8 L32 43 L30.2 38.8 L26 37 L30.2 35.2 Z" fill="#FFFDF0" />
+          <circle cx="24" cy="44" r="1.8" fill="#FFFDF0" />
+          <circle cx="40" cy="45" r="1.5" fill="#FFFDF0" />
+        </g>
+      );
+      break;
+    case 5: // Небесная бабочка
+      body = (
+        <g>
+          <path
+            d="M32 30 C23 14 8 14 10 27 C12 36 22 36 32 34 Z"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.4"
+          />
+          <path
+            d="M32 30 C41 14 56 14 54 27 C52 36 42 36 32 34 Z"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.4"
+          />
+          <path
+            d="M32 35 C22 36 14 43 18 50 C23 54 30 48 32 40 Z"
+            fill={g2}
+            stroke={stroke}
+            strokeWidth="1.4"
+          />
+          <path
+            d="M32 35 C42 36 50 43 46 50 C41 54 34 48 32 40 Z"
+            fill={g2}
+            stroke={stroke}
+            strokeWidth="1.4"
+          />
+          <circle cx="20" cy="25" r="3.5" fill="#FFF7CC" opacity="0.9" />
+          <circle cx="44" cy="25" r="3.5" fill="#FFF7CC" opacity="0.9" />
+          <ellipse cx="32" cy="34" rx="2.6" ry="12" fill={stroke} />
+          <path d="M30 22 Q26 15 23 15 M34 22 Q38 15 41 15" stroke={stroke} strokeWidth="1.4" fill="none" strokeLinecap="round" />
+        </g>
+      );
+      break;
+    case 6: // Солнечный компас
+      body = (
+        <g>
+          <circle cx="32" cy="32" r="21" fill="none" stroke={rankColor} strokeWidth="2.4" />
+          <circle cx="32" cy="32" r="16" fill={p.light} stroke={stroke} strokeWidth="1.4" />
+          <polygon points="32,11 36,28 53,32 36,36 32,53 28,36 11,32 28,28" fill={gRank} stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" />
+          <polygon points="32,18 34.5,29.5 46,32 34.5,34.5 32,46 29.5,34.5 18,32 29.5,29.5" fill="#FFF5C4" />
+          <circle cx="32" cy="32" r="4" fill={g1} stroke={stroke} strokeWidth="1.1" />
+        </g>
+      );
+      break;
+    case 7: // Диадема флоры
+      body = (
+        <g>
+          <ellipse cx="32" cy="52" rx="20" ry="4" fill={p.glow} />
+          <path
+            d="M11 43 L16 24 L25 34 L32 16 L39 34 L48 24 L53 43 Q32 49 11 43 Z"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <path d="M13 43 Q32 48 51 43" stroke="#FFF4C2" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <polygon points="32,22 36,30 32,37 28,30" fill="#FFF7CC" stroke={stroke} strokeWidth="1.1" />
+          <circle cx="17" cy="31" r="2.6" fill={g2} stroke={stroke} strokeWidth="1" />
+          <circle cx="47" cy="31" r="2.6" fill={g2} stroke={stroke} strokeWidth="1" />
+          <circle cx="32" cy="14" r="2.6" fill="#FFF7CC" stroke={stroke} strokeWidth="1" />
+        </g>
+      );
+      break;
+    case 8: // Часы вечности
+      body = (
+        <g>
+          <rect x="17" y="11" width="30" height="4.5" rx="2.2" fill={g3} stroke={stroke} strokeWidth="1.4" />
+          <rect x="17" y="48.5" width="30" height="4.5" rx="2.2" fill={g3} stroke={stroke} strokeWidth="1.4" />
+          <path
+            d="M21 15.5 L43 15.5 C43 25 36 30 32 32 C36 34 43 39 43 48.5 L21 48.5 C21 39 28 34 32 32 C28 30 21 25 21 15.5 Z"
+            fill={p.light}
+            stroke={stroke}
+            strokeWidth="1.5"
+          />
+          <path d="M24 20 L40 20 C39 26 35 29 32 30.5 C29 29 25 26 24 20 Z" fill={gRank} />
+          <path d="M24 47 L40 47 C38 41 35 38 32 37 C29 38 26 41 24 47 Z" fill="#FFE082" />
+          <line x1="32" y1="31" x2="32" y2="39" stroke="#FFE082" strokeWidth="1.8" strokeDasharray="2 2" />
+        </g>
+      );
+      break;
+    case 9: // Фонарь света
+      body = (
+        <g>
+          <path d="M27 12 Q32 7 37 12" stroke={stroke} strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d="M21 18 L43 18 L39 13 L25 13 Z" fill={g3} stroke={stroke} strokeWidth="1.4" />
+          <path d="M19 18 L45 18 L49 34 L43 47 L21 47 L15 34 Z" fill={gRank} stroke={stroke} strokeWidth="1.6" strokeLinejoin="round" />
+          <polygon points="32,22 39,33 32,43 25,33" fill="#FFF7C4" opacity="0.95" />
+          <rect x="22" y="47" width="20" height="4" rx="2" fill={g3} stroke={stroke} strokeWidth="1.3" />
+          <path d="M32 51 L32 57" stroke={rankColor} strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="32" cy="57.5" r="2.2" fill="#FFE082" stroke={stroke} strokeWidth="0.9" />
+        </g>
+      );
+      break;
+    case 10: // Хрустальная арфа
+      body = (
+        <g>
+          <ellipse cx="32" cy="55" rx="16" ry="3.8" fill={p.glow} />
+          <path
+            d="M44 13 C24 11 13 24 16 40 C18 49 27 54 40 53 L43 47 C32 48 25 43 24 36 C23 26 30 19 42 20 Z"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <line x1="41" y1="19" x2="39" y2="48" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="35" y1="20" x2="34" y2="47" stroke="#FFF6C4" strokeWidth="1.4" />
+          <line x1="30" y1="22" x2="29.5" y2="46" stroke="#FFF6C4" strokeWidth="1.4" />
+          <line x1="25.5" y1="27" x2="25.5" y2="43" stroke="#FFF6C4" strokeWidth="1.2" />
+          <path d="M44 10 L45.6 14 L49.6 15.6 L45.6 17.2 L44 21.2 L42.4 17.2 L38.4 15.6 L42.4 14 Z" fill="#FFF7CC" />
+        </g>
+      );
+      break;
+    default: // Венец мироздания (11)
+      body = (
+        <g>
+          <circle cx="32" cy="32" r="22" fill={gRank} opacity="0.22" />
+          <circle cx="32" cy="32" r="17" fill="none" stroke={rankColor} strokeWidth="2.2" />
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+            const rad = (deg * Math.PI) / 180;
+            const x1 = 32 + Math.cos(rad) * 14;
+            const y1 = 32 + Math.sin(rad) * 14;
+            const x2 = 32 + Math.cos(rad) * 23;
+            const y2 = 32 + Math.sin(rad) * 23;
+            return (
+              <line
+                key={deg}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={deg % 90 === 0 ? '#FFE27A' : rankColor}
+                strokeWidth={deg % 90 === 0 ? '2.4' : '1.6'}
+                strokeLinecap="round"
+              />
+            );
+          })}
+          <polygon
+            points="32,14 45,32 32,50 19,32"
+            fill={gRank}
+            stroke={stroke}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <polygon points="32,20 39,32 32,44 25,32" fill={g2} />
+          <circle cx="32" cy="32" r="5" fill="#FFFDF0" stroke={rankColor} strokeWidth="1.2" />
+        </g>
+      );
+      break;
+  }
+
+  return (
+    <g>
+      {rankCrest}
+      {body}
+    </g>
+  );
+}
+
 const SILHOUETTE_PALETTE: BranchPalette = {
   primary: '#8B8089',
   secondary: '#9F949E',
@@ -1158,9 +1455,16 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo(({
             <stop offset="0%" stopColor={p.accent} />
             <stop offset="100%" stopColor={p.primary} />
           </linearGradient>
+          <linearGradient id={`${uid}-grank`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={silhouette ? p.light : rank.rankColor} />
+            <stop offset="55%" stopColor={p.secondary} />
+            <stop offset="100%" stopColor={p.primary} />
+          </linearGradient>
         </defs>
 
-        {renderFamilyForm(branch.family, rank.formIndex, p, uid)}
+        {rank.rankIndex === 0
+          ? renderFamilyForm(branch.family, rank.formIndex, p, uid)
+          : renderPrestigeForm(rank.formIndex, rank.rankIndex, p, silhouette ? p.deep : rank.rankColor, uid)}
 
         {/* Extra sparkles for rank >= 2 */}
         {!silhouette && rank.hasSparkles && (
@@ -1171,10 +1475,10 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo(({
         )}
       </svg>
 
-      {/* Subtle prestige rank badge (Roman numeral / star, no 2048 numbers) */}
+      {/* Prestige rank emblem badge (floral/crystal/star/moon/crown symbols instead of numbers) */}
       {!silhouette && showRankBadge && rank.shortBadge && (
         <span
-          className="absolute -top-0.5 -right-0.5 z-20 px-1 min-w-[16px] h-[15px] flex items-center justify-center rounded-full text-[9px] font-extrabold text-white shadow-sm leading-none"
+          className="absolute -top-0.5 -right-0.5 z-20 px-1 min-w-[16px] h-[16px] flex items-center justify-center rounded-full text-[9.5px] font-extrabold text-white shadow-sm leading-none"
           style={{ background: rank.rankColor }}
         >
           {rank.shortBadge}

@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useState } from 'react';
 import { Coins, Flame, Gem, Settings, Trophy, Volume2, VolumeX } from 'lucide-react';
-import { COMBO_WINDOW_MS } from '../config/balance';
+import { getEffectiveComboWindowMs } from '../config/balance';
 import { useGameStore } from '../store/gameStore';
 
 function formatCompact(num: number): string {
@@ -17,10 +17,13 @@ export const TopHud: React.FC = memo(() => {
   const target = useGameStore((s) => s.game.previousRecordTarget);
   const soundEnabled = useGameStore((s) => s.game.soundEnabled);
   const comboCount = useGameStore((s) => s.game.comboCount);
+  const maxCombo = useGameStore((s) => s.game.stats.maxCombo);
   const lastMergeAt = useGameStore((s) => s.game.lastMergeAt);
+  const comboTimeLevel = useGameStore((s) => s.game.diamondUpgrades?.comboTimeLevel ?? 0);
   const toggleSound = useGameStore((s) => s.toggleSound);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
 
+  const comboWindowMs = getEffectiveComboWindowMs(comboTimeLevel);
   const [comboVisible, setComboVisible] = useState(false);
 
   // Single timeout per merge — zero setInterval ticks during combos
@@ -29,7 +32,7 @@ export const TopHud: React.FC = memo(() => {
       setComboVisible(false);
       return;
     }
-    const remaining = COMBO_WINDOW_MS - (Date.now() - lastMergeAt);
+    const remaining = comboWindowMs - (Date.now() - lastMergeAt);
     if (remaining <= 0) {
       setComboVisible(false);
       return;
@@ -39,7 +42,7 @@ export const TopHud: React.FC = memo(() => {
       setComboVisible(false);
     }, remaining);
     return () => window.clearTimeout(timer);
-  }, [comboCount, lastMergeAt]);
+  }, [comboCount, lastMergeAt, comboWindowMs]);
 
   const effectiveTarget = Math.max(target, bestScore, 100);
   const scaleX = Math.min(1, Math.max(currentScore > 0 ? 0.04 : 0, currentScore / effectiveTarget));
@@ -123,33 +126,59 @@ export const TopHud: React.FC = memo(() => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 h-[22px] mt-1 mb-1.5 whitespace-nowrap">
-          <span
-            className="text-[16px] font-extrabold tabular-nums leading-none shrink-0"
-            style={{ color: isAtBest ? 'var(--accent-gold)' : 'var(--accent-primary)' }}
-          >
-            {currentScore.toLocaleString('ru-RU')}
-          </span>
-
-          <div
-            aria-hidden={!showCombo}
-            className={`relative overflow-hidden rounded-full h-5 px-2 flex items-center gap-0.5 text-[10.5px] font-black text-white shrink-0 transition-opacity duration-200 ${
-              showCombo ? 'opacity-100' : 'opacity-0 pointer-events-none'
-            }`}
-            style={{ background: 'var(--accent-primary)' }}
-          >
-            <Flame className="w-3 h-3 relative z-10 shrink-0" />
-            <span className="relative z-10 tabular-nums leading-none">
-              ×{Math.max(2, comboCount)}
+        <div className="flex items-center justify-between gap-2 h-[22px] mt-1 mb-1.5 whitespace-nowrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="text-[16px] font-extrabold tabular-nums leading-none shrink-0"
+              style={{ color: isAtBest ? 'var(--accent-gold)' : 'var(--accent-primary)' }}
+            >
+              {currentScore.toLocaleString('ru-RU')}
             </span>
-            {showCombo && (
-              <span
-                key={lastMergeAt}
-                className="absolute inset-0 bg-white/30 pointer-events-none animate-combo-drain"
-                style={{ animationDuration: `${COMBO_WINDOW_MS}ms` }}
-              />
-            )}
+
+            <div
+              aria-hidden={!showCombo}
+              className={`relative overflow-hidden rounded-full h-5 px-2 flex items-center gap-0.5 text-[10.5px] font-black text-white shrink-0 transition-opacity duration-200 ${
+                showCombo ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
+              style={{ background: 'var(--accent-primary)' }}
+            >
+              <Flame className="w-3 h-3 relative z-10 shrink-0" />
+              <span className="relative z-10 tabular-nums leading-none">
+                ×{Math.max(2, comboCount)}
+              </span>
+              {showCombo && (
+                <span
+                  key={lastMergeAt}
+                  className="absolute inset-0 bg-white/30 pointer-events-none animate-combo-drain"
+                  style={{ animationDuration: `${comboWindowMs}ms` }}
+                />
+              )}
+            </div>
           </div>
+
+          {maxCombo >= 2 && (
+            <div
+              className="flex items-center gap-0.5 text-[11.5px] font-bold tabular-nums leading-none shrink-0"
+              style={{
+                color:
+                  showCombo && comboCount >= maxCombo
+                    ? 'var(--accent-gold)'
+                    : 'var(--text-secondary)',
+              }}
+              aria-label={`Рекорд огоньков: ×${maxCombo}`}
+            >
+              <Flame
+                className="w-3 h-3 shrink-0"
+                style={{
+                  color:
+                    showCombo && comboCount >= maxCombo
+                      ? 'var(--accent-gold)'
+                      : 'var(--accent-primary)',
+                }}
+              />
+              <span>Макс: ×{maxCombo}</span>
+            </div>
+          )}
         </div>
 
         <div

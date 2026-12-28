@@ -39,6 +39,12 @@ export function createInitialState(): GameState {
       uniqueDiscoveredCount: 0,
       purchasedCellsCount: 0,
       totalDeletions: 0,
+      diamondShopPurchases: 0,
+    },
+    diamondUpgrades: {
+      coinBoostLevel: 0,
+      comboTimeLevel: 0,
+      critBoostLevel: 0,
     },
     cosmetics: {
       activeThemeId: 'morning_peony',
@@ -361,6 +367,42 @@ export function migrateSaveData(raw: unknown): GameState | null {
       uniqueDiscoveredCount: Object.keys(discoveredItems).length,
       purchasedCellsCount: num(rawStats.purchasedCellsCount, 0),
       totalDeletions: num(rawStats.totalDeletions, 0),
+      diamondShopPurchases: num(rawStats.diamondShopPurchases, 0),
+    },
+    diamondUpgrades: {
+      coinBoostLevel: Math.max(
+        0,
+        Math.floor(
+          num(
+            isPlainObject(raw.diamondUpgrades)
+              ? raw.diamondUpgrades.coinBoostLevel
+              : 0,
+            0,
+          ),
+        ),
+      ),
+      comboTimeLevel: Math.max(
+        0,
+        Math.floor(
+          num(
+            isPlainObject(raw.diamondUpgrades)
+              ? raw.diamondUpgrades.comboTimeLevel
+              : 0,
+            0,
+          ),
+        ),
+      ),
+      critBoostLevel: Math.max(
+        0,
+        Math.floor(
+          num(
+            isPlainObject(raw.diamondUpgrades)
+              ? raw.diamondUpgrades.critBoostLevel
+              : 0,
+            0,
+          ),
+        ),
+      ),
     },
     cosmetics: {
       activeThemeId: (typeof rawCosmetics.activeThemeId === 'string' &&

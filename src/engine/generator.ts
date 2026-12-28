@@ -6,6 +6,7 @@ import {
   MIN_TIER_LEVELS,
   getCritChanceForLevel,
   getCritUpgradeCost,
+  getDiamondCritBonus,
   getDiamondExchangeCost,
   getGeneratorCost,
   getGeneratorUnlockTierReq,
@@ -146,7 +147,11 @@ export function activateGenerator(
 
   // Spawn exactly 1 item in the closest empty unlocked cell to the generator
   const targetCell = orderedCells[0];
-  const critChance = getCritChanceForLevel(gen.critLevel);
+  const critChance = Math.min(
+    0.95,
+    getCritChanceForLevel(gen.critLevel) +
+      getDiamondCritBonus(state.diamondUpgrades?.critBoostLevel ?? 0),
+  );
   const minTier = getMinTierForLevel(gen.minTierLevel);
 
   const isCrit = rng() < critChance;
