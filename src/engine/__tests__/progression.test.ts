@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { ACHIEVEMENTS } from '../../config/achievements';
+import { MAX_GRID_COLS, MAX_GRID_ROWS } from '../../config/balance';
+import { getItemDisplayName, getRankInfo } from '../../config/branches';
+import { FRAME_STYLES, SPARKLE_STYLES, THEMES } from '../../config/themes';
 import {
   claimAchievementReward,
+  getAchievementCurrentValue,
   getNewlyCompletedAchievements,
 } from '../achievements';
 import {
@@ -9,7 +14,6 @@ import {
   buyDiamondHighSpawn,
   buyDiamondUpgrade,
 } from '../diamondShop';
-import { getItemDisplayName, getRankInfo } from '../../config/branches';
 import {
   moveBoardItemToPocket,
   movePocketItemToBoard,
@@ -264,5 +268,59 @@ describe('achievements, pockets, and save serialization', () => {
     expect(rank1.emblem).toBe('✿');
     expect(getItemDisplayName('sakura', 13)).toBe('Росинка эфира (Пастельный)');
     expect(getItemDisplayName('sakura', 24)).toBe('Венец мироздания (Пастельный)');
+  });
+
+  it('keeps all achievement stages, targets, stylist cap, and full-board cell_buyer consistent', () => {
+    const ids = new Set<string>();
+    const byCategory = new Map<string, typeof ACHIEVEMENTS[number][]>();
+    for (const ach of ACHIEVEMENTS) {
+      expect(ids.has(ach.id)).toBe(false);
+      ids.add(ach.id);
+      const list = byCategory.get(ach.category) ?? [];
+      list.push(ach);
+      byCategory.set(ach.category, list);
+    }
+
+    for (const [, list] of byCategory.entries()) {
+      list.forEach((ach, idx) => {
+        expect(ach.stage).toBe(idx + 1);
+        expect(ach.totalStages).toBe(list.length);
+        if (idx > 0) {
+          expect(ach.target).toBeGreaterThan(list[idx - 1].target);
+        }
+      });
+    }
+
+    // Stylist max target matches exact total cosmetic items
+    const totalCosmetics = THEMES.length + FRAME_STYLES.length + SPARKLE_STYLES.length;
+    const stylistMax = Math.max(
+      ...(byCategory.get('stylist') ?? []).map((a) => a.target),
+    );
+    expect(stylistMax).toBe(totalCosmetics);
+
+    // Architect max target matches 6x7 = 42 cells
+    const architectMax = Math.max(
+      ...(byCategory.get('architect') ?? []).map((a) => a.target),
+    );
+    expect(architectMax).toBe(MAX_GRID_ROWS * MAX_GRID_COLS);
+
+    // Full 42-cell board always satisfies cell_buyer achievements even if expanded via generators
+    const allCells: `${number},${number}`[] = [];
+    for (let r = 0; r < MAX_GRID_ROWS; r++) {
+      for (let c = 0; c < MAX_GRID_COLS; c++) {
+        allCells.push(`${r},${c}`);
+      }
+    }
+    const fullBoardState = {
+      ...createInitialState(),
+      unlockedCells: allCells,
+      stats: { ...createInitialState().stats, purchasedCellsCount: 10 },
+    };
+    const cellBuyerMax = Math.max(
+      ...(byCategory.get('cell_buyer') ?? []).map((a) => a.target),
+    );
+    expect(getAchievementCurrentValue(fullBoardState, 'cell_buyer')).toBeGreaterThanOrEqual(
+      cellBuyerMax,
+    );
   });
 });

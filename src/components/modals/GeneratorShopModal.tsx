@@ -643,6 +643,15 @@ export const GeneratorShopModal: React.FC = () => {
               </div>
             );
           })}
+
+          {nextIdx <= 7 && (
+            <p
+              className="text-center text-[11.5px] font-semibold px-3 py-1"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              После открытия всех 8 основных генераторов станут доступны редкие коллекционные палитры
+            </p>
+          )}
         </div>
         )}
       </section>

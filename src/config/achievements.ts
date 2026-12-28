@@ -9,7 +9,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 5 уникальных предметов в коллекции',
     target: 5,
     stage: 1,
-    totalStages: 8,
+    totalStages: 10,
     reward: { diamonds: 8 },
   },
   {
@@ -19,7 +19,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 10 уникальных предметов в коллекции',
     target: 10,
     stage: 2,
-    totalStages: 8,
+    totalStages: 10,
     reward: { diamonds: 14 },
   },
   {
@@ -29,7 +29,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 18 уникальных предметов в коллекции',
     target: 18,
     stage: 3,
-    totalStages: 8,
+    totalStages: 10,
     reward: { diamonds: 20 },
   },
   {
@@ -39,7 +39,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 25 уникальных предметов в коллекции',
     target: 25,
     stage: 4,
-    totalStages: 8,
+    totalStages: 10,
     reward: { diamonds: 26, sparkleId: 'stardust', label: 'Искры «Звёздная пыль»' },
   },
   {
@@ -49,7 +49,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 38 уникальных предметов в коллекции',
     target: 38,
     stage: 5,
-    totalStages: 8,
+    totalStages: 10,
     reward: { diamonds: 34 },
   },
   {
@@ -59,7 +59,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 50 уникальных предметов в коллекции',
     target: 50,
     stage: 6,
-    totalStages: 8,
+    totalStages: 10,
     reward: { diamonds: 45, frameId: 'crystal_facet', label: 'Рамки «Хрустальная грань»' },
   },
   {
@@ -69,7 +69,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 100 уникальных предметов в коллекции',
     target: 100,
     stage: 7,
-    totalStages: 8,
+    totalStages: 10,
     reward: { diamonds: 75 },
   },
   {
@@ -103,7 +103,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     reward: { diamonds: 220 },
   },
 
-  // Коллекционер цветов (генераторы)
+  // Коллекционер цветов (генераторы: 8 основных + редкие после 8-го)
   {
     id: 'collector_1',
     category: 'collector',
@@ -111,7 +111,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 2 генератора разных веток',
     target: 2,
     stage: 1,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 15 },
   },
   {
@@ -121,7 +121,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 3 генератора разных веток',
     target: 3,
     stage: 2,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 24, themeId: 'mint_cream', label: 'Тема «Мятный крем»' },
   },
   {
@@ -131,7 +131,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 4 генератора разных веток',
     target: 4,
     stage: 3,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 32 },
   },
   {
@@ -141,48 +141,48 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Откройте 5 генераторов разных веток',
     target: 5,
     stage: 4,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 42, themeId: 'lavender_sunset', label: 'Тема «Лавандовый закат»' },
+  },
+  {
+    id: 'collector_3b',
+    category: 'collector',
+    title: 'Коллекционер цветов V',
+    description: 'Откройте 6 генераторов разных веток',
+    target: 6,
+    stage: 5,
+    totalStages: 8,
+    reward: { diamonds: 55 },
+  },
+  {
+    id: 'collector_3c',
+    category: 'collector',
+    title: 'Коллекционер цветов VI',
+    description: 'Откройте 7 генераторов разных веток',
+    target: 7,
+    stage: 6,
+    totalStages: 8,
+    reward: { diamonds: 68 },
   },
   {
     id: 'collector_4',
     category: 'collector',
-    title: 'Коллекционер цветов V',
-    description: 'Откройте 8 генераторов, включая редкие палитры',
+    title: 'Коллекционер цветов VII',
+    description: 'Откройте все 8 основных генераторов',
     target: 8,
-    stage: 5,
-    totalStages: 6,
-    reward: { diamonds: 75, themeId: 'night_velvet', label: 'Тема «Ночной бархат»' },
+    stage: 7,
+    totalStages: 8,
+    reward: { diamonds: 85, themeId: 'night_velvet', label: 'Тема «Ночной бархат»' },
   },
   {
     id: 'collector_5',
     category: 'collector',
-    title: 'Коллекционер цветов VI',
-    description: 'Откройте 10 генераторов, включая редкие палитры',
-    target: 10,
-    stage: 6,
-    totalStages: 8,
-    reward: { diamonds: 110 },
-  },
-  {
-    id: 'collector_6',
-    category: 'collector',
-    title: 'Коллекционер цветов VII',
-    description: 'Откройте 12 генераторов, включая редкие палитры',
-    target: 12,
-    stage: 7,
-    totalStages: 8,
-    reward: { diamonds: 160 },
-  },
-  {
-    id: 'collector_7',
-    category: 'collector',
-    title: 'Великий ботаник',
-    description: 'Откройте 15 генераторов, включая редкие палитры',
-    target: 15,
+    title: 'Редкий коллекционер',
+    description: 'Откройте 1-й редкий генератор (всего 9)',
+    target: 9,
     stage: 8,
     totalStages: 8,
-    reward: { diamonds: 240 },
+    reward: { diamonds: 130 },
   },
 
   // Архитектор (расширение поля)
@@ -292,8 +292,8 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     id: 'cell_buyer_4',
     category: 'cell_buyer',
     title: 'Первопроходец IV',
-    description: 'Купите 10 новых клеток на поле',
-    target: 10,
+    description: 'Купите 9 новых клеток на поле',
+    target: 9,
     stage: 4,
     totalStages: 6,
     reward: { diamonds: 32 },
@@ -302,8 +302,8 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     id: 'cell_buyer_5',
     category: 'cell_buyer',
     title: 'Первопроходец V',
-    description: 'Купите 16 новых клеток на поле',
-    target: 16,
+    description: 'Купите 13 новых клеток на поле',
+    target: 13,
     stage: 5,
     totalStages: 6,
     reward: { diamonds: 50 },
@@ -312,8 +312,8 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     id: 'cell_buyer_6',
     category: 'cell_buyer',
     title: 'Первопроходец VI',
-    description: 'Купите 24 новые клетки на поле',
-    target: 24,
+    description: 'Купите 18 новых клеток на поле (или откройте всё поле)',
+    target: 18,
     stage: 6,
     totalStages: 6,
     reward: { diamonds: 80 },
@@ -327,7 +327,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Соберите предмет 4-го тира',
     target: 4,
     stage: 1,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 10 },
   },
   {
@@ -337,7 +337,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Соберите предмет 6-го тира',
     target: 6,
     stage: 2,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 18 },
   },
   {
@@ -347,7 +347,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Соберите предмет 8-го тира',
     target: 8,
     stage: 3,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 30 },
   },
   {
@@ -357,7 +357,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Соберите предмет 10-го тира',
     target: 10,
     stage: 4,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 45 },
   },
   {
@@ -367,7 +367,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Соберите предмет 12-го тира',
     target: 12,
     stage: 5,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 70 },
   },
   {
@@ -429,7 +429,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Улучшите любой генератор 1 раз',
     target: 1,
     stage: 1,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 8 },
   },
   {
@@ -439,7 +439,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Выполните 3 улучшения генераторов',
     target: 3,
     stage: 2,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 15 },
   },
   {
@@ -449,7 +449,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Выполните 6 улучшений генераторов',
     target: 6,
     stage: 3,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 24 },
   },
   {
@@ -459,7 +459,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Выполните 10 улучшений генераторов',
     target: 10,
     stage: 4,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 36 },
   },
   {
@@ -469,7 +469,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Выполните 16 улучшений генераторов',
     target: 16,
     stage: 5,
-    totalStages: 6,
+    totalStages: 8,
     reward: { diamonds: 55 },
   },
   {
@@ -511,7 +511,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Наберите 200 очков на шкале рекорда без удаления',
     target: 200,
     stage: 1,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 8 },
   },
   {
@@ -521,7 +521,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Наберите 500 очков на шкале рекорда без удаления',
     target: 500,
     stage: 2,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 14 },
   },
   {
@@ -531,7 +531,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Наберите 2 500 очков на шкале рекорда без удаления',
     target: 2500,
     stage: 3,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 28, sparkleId: 'pearls', label: 'Искры «Перламутр»' },
   },
   {
@@ -541,7 +541,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Наберите 10 000 очков на шкале рекорда без удаления',
     target: 10000,
     stage: 4,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 48 },
   },
   {
@@ -551,7 +551,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Наберите 50 000 очков на шкале рекорда без удаления',
     target: 50000,
     stage: 5,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 85 },
   },
   {
@@ -561,7 +561,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Наберите 150 000 очков на шкале рекорда без удаления',
     target: 150000,
     stage: 6,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 120 },
   },
   {
@@ -613,7 +613,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Совершите 20 объединений предметов',
     target: 20,
     stage: 1,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 8 },
   },
   {
@@ -623,7 +623,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Совершите 50 объединений предметов',
     target: 50,
     stage: 2,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 14 },
   },
   {
@@ -633,7 +633,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Совершите 120 объединений предметов',
     target: 120,
     stage: 3,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 20 },
   },
   {
@@ -643,7 +643,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Совершите 250 объединений предметов',
     target: 250,
     stage: 4,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 28 },
   },
   {
@@ -653,7 +653,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Совершите 1 000 объединений предметов',
     target: 1000,
     stage: 5,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 50 },
   },
   {
@@ -663,7 +663,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Совершите 2 500 объединений предметов',
     target: 2500,
     stage: 6,
-    totalStages: 7,
+    totalStages: 10,
     reward: { diamonds: 75 },
   },
   {
@@ -715,7 +715,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Сделайте серию из 3 слияний подряд',
     target: 3,
     stage: 1,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 8 },
   },
   {
@@ -725,7 +725,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Сделайте серию из 5 слияний подряд',
     target: 5,
     stage: 2,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 15 },
   },
   {
@@ -735,7 +735,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Сделайте серию из 8 слияний подряд',
     target: 8,
     stage: 3,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 24 },
   },
   {
@@ -745,7 +745,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Сделайте серию из 10 слияний подряд',
     target: 10,
     stage: 4,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 34 },
   },
   {
@@ -755,7 +755,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Сделайте серию из 15 слияний подряд',
     target: 15,
     stage: 5,
-    totalStages: 6,
+    totalStages: 10,
     reward: { diamonds: 55 },
   },
   {

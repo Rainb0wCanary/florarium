@@ -1,4 +1,9 @@
 import { ACHIEVEMENTS } from '../config/achievements';
+import {
+  INITIAL_GRID_CELLS,
+  MAX_GRID_COLS,
+  MAX_GRID_ROWS,
+} from '../config/balance';
 import type {
   AchievementCategory,
   AchievementDefinition,
@@ -35,8 +40,16 @@ export function getAchievementCurrentValue(
         (sum, g) => sum + g.critLevel + g.minTierLevel,
         0,
       );
-    case 'cell_buyer':
+    case 'cell_buyer': {
+      const maxCells = MAX_GRID_ROWS * MAX_GRID_COLS;
+      if (state.unlockedCells.length >= maxCells) {
+        return Math.max(
+          state.stats.purchasedCellsCount,
+          maxCells - INITIAL_GRID_CELLS.length,
+        );
+      }
       return state.stats.purchasedCellsCount;
+    }
     case 'stylist':
       return (
         state.cosmetics.unlockedThemes.length +
