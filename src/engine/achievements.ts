@@ -1,6 +1,7 @@
 import { ACHIEVEMENTS } from '../config/achievements';
 import {
   INITIAL_GRID_CELLS,
+  ITEMS_PER_RANK,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
 } from '../config/balance';
@@ -58,6 +59,10 @@ export function getAchievementCurrentValue(
       );
     case 'diamond_patron':
       return state.stats.diamondShopPurchases ?? 0;
+    case 'prestige_master':
+      return Object.values(state.highestTierByBranch).filter(
+        (tier) => tier > ITEMS_PER_RANK,
+      ).length;
   }
 }
 

@@ -142,7 +142,8 @@ export type AchievementCategory =
   | 'upgrades'
   | 'cell_buyer'
   | 'stylist'
-  | 'diamond_patron';
+  | 'diamond_patron'
+  | 'prestige_master';
 
 export interface AchievementReward {
   diamonds: number;

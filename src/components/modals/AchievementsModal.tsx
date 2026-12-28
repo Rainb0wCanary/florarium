@@ -23,6 +23,7 @@ const CATEGORIES: AchievementCategory[] = [
   'rhythm',
   'stylist',
   'diamond_patron',
+  'prestige_master',
 ];
 
 export const AchievementsModal: React.FC = () => {
