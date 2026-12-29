@@ -27,6 +27,9 @@ describe('cloudSync', () => {
     expect(normalizeProfileKey('  flora-7k2m-9p4q ')).toBe('FLORA-7K2M-9P4Q');
     expect(isValidProfileKey('short')).toBe(false);
     expect(isValidProfileKey('bad key!@#')).toBe(false);
+    expect(isValidProfileKey('----------')).toBe(false);
+    expect(isValidProfileKey('A--------A')).toBe(false);
+    expect(isValidProfileKey('FLORA--AAAA--BBBB')).toBe(false);
   });
 
   it('resolves conflicts by choosing the newer timestamp', () => {
@@ -185,6 +188,24 @@ describe('cloudSync', () => {
     expect(body.action).toBe('rotate');
     expect(body.oldProfileKey).toBe('FLORA-AAAA-BBBB');
     expect(body.newProfileKey).toBe('FLORA-CCCC-DDDD-EEEE');
+
+    // Reject oversized saves on client before hitting DB jsonb::text 32 KB cap
+    const hugeState = {
+      ...state,
+      discoveredItems: Object.fromEntries(
+        Array.from({ length: 1500 }, (_, i) => [`sakura_very_long_key_${i}`, true]),
+      ),
+    };
+    const neverCalledFetch = vi.fn();
+    const tooLarge = await pushSaveToCloud(
+      'FLORA-AAAA-BBBB',
+      hugeState,
+      8000,
+      TEST_CONFIG,
+      neverCalledFetch as unknown as typeof fetch,
+    );
+    expect(tooLarge.ok).toBe(false);
+    expect(neverCalledFetch).not.toHaveBeenCalled();
   });
 
   it('clamps extreme tiers, branch indices, and invalid cosmetics against poisoned saves', () => {

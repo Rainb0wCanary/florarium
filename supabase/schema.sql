@@ -11,13 +11,14 @@ create table if not exists public.player_saves (
   constraint player_saves_key_format check (
     length(profile_key) >= 10
     and length(profile_key) <= 32
-    and profile_key ~ '^[A-Z0-9-]+$'
+    and profile_key ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'
+    and length(replace(profile_key, '-', '')) >= 10
   )
 );
 
 alter table public.player_saves enable row level security;
-revoke all on table public.player_saves from anon, authenticated, public;
-grant all on table public.player_saves to service_role;
+revoke all on table public.player_saves from anon, authenticated, public, service_role;
+grant select, insert, update, delete on table public.player_saves to service_role;
 
 -- Таблица счётчиков rate limiting (только для service_role из Edge Function)
 create table if not exists public.save_rate_limits (
@@ -26,9 +27,28 @@ create table if not exists public.save_rate_limits (
   window_start timestamptz not null default now()
 );
 
+create index if not exists save_rate_limits_window_start_idx
+  on public.save_rate_limits (window_start);
+
 alter table public.save_rate_limits enable row level security;
-revoke all on table public.save_rate_limits from anon, authenticated, public;
-grant all on table public.save_rate_limits to service_role;
+revoke all on table public.save_rate_limits from anon, authenticated, public, service_role;
+grant select, insert, update, delete on table public.save_rate_limits to service_role;
+
+-- Строгая проверка формата/энтропии ключа профиля (без подряд идущих дефисов, >= 10 алфавитно-цифровых символов)
+create or replace function public.is_valid_profile_key(p_key text)
+returns boolean
+language sql
+immutable
+security invoker
+set search_path = public
+as $$
+  select
+    p_key is not null
+    and length(p_key) >= 10
+    and length(p_key) <= 32
+    and p_key ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'
+    and length(replace(p_key, '-', '')) >= 10;
+$$;
 
 -- Атомарная проверка и инкремент лимита запросов
 create or replace function public.check_and_bump_rate_limit(
@@ -45,11 +65,6 @@ declare
   v_hits integer;
   v_window interval := make_interval(secs => greatest(coalesce(p_window_seconds, 60), 1));
 begin
-  if random() < 0.02 then
-    delete from public.save_rate_limits
-    where window_start < now() - interval '2 hours';
-  end if;
-
   insert into public.save_rate_limits as rl (bucket, hits, window_start)
   values (p_bucket, 1, now())
   on conflict (bucket) do update
@@ -68,7 +83,7 @@ begin
 end;
 $$;
 
--- Валидация структуры и размера JSON-сохранения (макс. 32 КБ)
+-- Валидация структуры, типов и размера JSON-сохранения (макс. 32 КБ)
 create or replace function public.validate_save_payload(
   p_state_json jsonb,
   p_save_version integer
@@ -103,13 +118,33 @@ begin
     raise exception 'INVALID_SAVE_SCHEMA';
   end if;
 
-  if (p_state_json ? 'coins') and jsonb_typeof(p_state_json -> 'coins') <> 'number' then
+  if exists (
+    select 1
+    from jsonb_array_elements(v_cells) as elem
+    where jsonb_typeof(elem) <> 'string'
+       or (elem #>> '{}') !~ '^-?\d+,-?\d+$'
+  ) then
     raise exception 'INVALID_SAVE_SCHEMA';
   end if;
-  if (p_state_json ? 'diamonds') and jsonb_typeof(p_state_json -> 'diamonds') <> 'number' then
+
+  if (p_state_json ? 'coins') and (
+    jsonb_typeof(p_state_json -> 'coins') <> 'number'
+    or (p_state_json ->> 'coins')::numeric < 0
+  ) then
     raise exception 'INVALID_SAVE_SCHEMA';
   end if;
-  if (p_state_json ? 'bestRecordScore') and jsonb_typeof(p_state_json -> 'bestRecordScore') <> 'number' then
+
+  if (p_state_json ? 'diamonds') and (
+    jsonb_typeof(p_state_json -> 'diamonds') <> 'number'
+    or (p_state_json ->> 'diamonds')::numeric < 0
+  ) then
+    raise exception 'INVALID_SAVE_SCHEMA';
+  end if;
+
+  if (p_state_json ? 'bestRecordScore') and (
+    jsonb_typeof(p_state_json -> 'bestRecordScore') <> 'number'
+    or (p_state_json ->> 'bestRecordScore')::numeric < 0
+  ) then
     raise exception 'INVALID_SAVE_SCHEMA';
   end if;
 end;
@@ -131,7 +166,7 @@ as $$
 declare
   v_key text := upper(trim(coalesce(p_profile_key, '')));
 begin
-  if length(v_key) < 10 or length(v_key) > 32 or v_key !~ '^[A-Z0-9-]+$' then
+  if not public.is_valid_profile_key(v_key) then
     raise exception 'INVALID_PROFILE_KEY';
   end if;
 
@@ -170,7 +205,7 @@ declare
   v_ts bigint := least(greatest(coalesce(p_client_updated_at, 0), 0), v_now_ms + 300000);
   v_exists boolean;
 begin
-  if length(v_key) < 10 or length(v_key) > 32 or v_key !~ '^[A-Z0-9-]+$' then
+  if not public.is_valid_profile_key(v_key) then
     raise exception 'INVALID_PROFILE_KEY';
   end if;
 
@@ -216,9 +251,7 @@ begin
 end;
 $$;
 
-drop function if exists public.upsert_player_save(text, jsonb, integer, bigint);
-
--- Атомарная смена ключа профиля (переносит сохранение на новый ключ и удаляет старый)
+-- Атомарная смена ключа профиля (FOR UPDATE, защита от STALE_SAVE, unique_violation, rate limit и идемпотентный retry)
 create or replace function public.rotate_player_key(
   p_old_key text,
   p_new_key text,
@@ -240,31 +273,69 @@ declare
   v_new text := upper(trim(coalesce(p_new_key, '')));
   v_now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
   v_ts bigint := least(greatest(coalesce(p_client_updated_at, 0), 0), v_now_ms + 300000);
-  v_old_exists boolean;
+  v_old_ts bigint;
+  v_existing_new_ts bigint;
 begin
-  if length(v_old) < 10 or length(v_old) > 32 or v_old !~ '^[A-Z0-9-]+$' then
+  if not public.is_valid_profile_key(v_old) then
     raise exception 'INVALID_PROFILE_KEY';
   end if;
-  if length(v_new) < 10 or length(v_new) > 32 or v_new !~ '^[A-Z0-9-]+$' or v_new = v_old then
+  if not public.is_valid_profile_key(v_new) or v_new = v_old then
     raise exception 'INVALID_PROFILE_KEY';
   end if;
 
   perform public.validate_save_payload(p_state_json, p_save_version);
 
-  if exists(select 1 from public.player_saves where profile_key = v_new) then
-    raise exception 'PROFILE_KEY_CONFLICT';
+  if not public.check_and_bump_rate_limit('rotate_ip:' || coalesce(nullif(p_ip_hash, ''), 'unknown'), 3600, 10) then
+    raise exception 'RATE_LIMIT_EXCEEDED';
   end if;
 
-  update public.player_saves
-  set
-    profile_key = v_new,
-    save_version = coalesce(p_save_version, 1),
-    state_json = p_state_json,
-    client_updated_at = v_ts,
-    updated_at = now()
-  where profile_key = v_old;
+  select ps.client_updated_at
+    into v_old_ts
+  from public.player_saves ps
+  where ps.profile_key = v_old
+  for update;
 
-  if not found then
+  if found then
+    if not public.check_and_bump_rate_limit('rotate_key:' || v_old, 3600, 5) then
+      raise exception 'RATE_LIMIT_EXCEEDED';
+    end if;
+
+    if v_ts < v_old_ts then
+      raise exception 'STALE_SAVE';
+    end if;
+
+    begin
+      update public.player_saves
+      set
+        profile_key = v_new,
+        save_version = coalesce(p_save_version, 1),
+        state_json = p_state_json,
+        client_updated_at = v_ts,
+        updated_at = now()
+      where profile_key = v_old;
+    exception
+      when unique_violation then
+        raise exception 'PROFILE_KEY_CONFLICT';
+    end;
+  else
+    select ps.client_updated_at
+      into v_existing_new_ts
+    from public.player_saves ps
+    where ps.profile_key = v_new
+    limit 1;
+
+    if found then
+      if v_existing_new_ts = v_ts then
+        return query
+          select ps.updated_at, ps.client_updated_at
+          from public.player_saves ps
+          where ps.profile_key = v_new
+          limit 1;
+        return;
+      end if;
+      raise exception 'PROFILE_KEY_CONFLICT';
+    end if;
+
     if not public.check_and_bump_rate_limit('new_ip:' || coalesce(nullif(p_ip_hash, ''), 'unknown'), 3600, 15) then
       raise exception 'RATE_LIMIT_EXCEEDED';
     end if;
@@ -272,20 +343,25 @@ begin
       raise exception 'RATE_LIMIT_EXCEEDED';
     end if;
 
-    insert into public.player_saves (
-      profile_key,
-      save_version,
-      state_json,
-      client_updated_at,
-      updated_at
-    )
-    values (
-      v_new,
-      coalesce(p_save_version, 1),
-      p_state_json,
-      v_ts,
-      now()
-    );
+    begin
+      insert into public.player_saves (
+        profile_key,
+        save_version,
+        state_json,
+        client_updated_at,
+        updated_at
+      )
+      values (
+        v_new,
+        coalesce(p_save_version, 1),
+        p_state_json,
+        v_ts,
+        now()
+      );
+    exception
+      when unique_violation then
+        raise exception 'PROFILE_KEY_CONFLICT';
+    end;
   end if;
 
   return query
@@ -296,12 +372,14 @@ begin
 end;
 $$;
 
+revoke all on function public.is_valid_profile_key(text) from public, anon, authenticated;
 revoke all on function public.check_and_bump_rate_limit(text, integer, integer) from public, anon, authenticated;
 revoke all on function public.validate_save_payload(jsonb, integer) from public, anon, authenticated;
 revoke all on function public.load_player_save(text) from public, anon, authenticated;
 revoke all on function public.upsert_player_save(text, jsonb, integer, bigint, text) from public, anon, authenticated;
 revoke all on function public.rotate_player_key(text, text, jsonb, integer, bigint, text) from public, anon, authenticated;
 
+grant execute on function public.is_valid_profile_key(text) to service_role;
 grant execute on function public.check_and_bump_rate_limit(text, integer, integer) to service_role;
 grant execute on function public.validate_save_payload(jsonb, integer) to service_role;
 grant execute on function public.load_player_save(text) to service_role;

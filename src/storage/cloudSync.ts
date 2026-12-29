@@ -2,7 +2,9 @@ import { migrateSaveData } from '../engine/serialization';
 import type { GameState } from '../types/game';
 
 const PROFILE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const PROFILE_KEY_PATTERN = /^[A-Z0-9][A-Z0-9-]{8,30}[A-Z0-9]$/;
+const PROFILE_KEY_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
+/** Leave headroom below the 32 KB Postgres jsonb::text limit (jsonb::text adds spacing). */
+export const MAX_CLOUD_SAVE_BYTES = 28_000;
 
 export interface CloudConfig {
   url: string;
@@ -52,7 +54,9 @@ export function normalizeProfileKey(input: string): string {
 
 export function isValidProfileKey(input: string): boolean {
   const normalized = normalizeProfileKey(input);
-  return PROFILE_KEY_PATTERN.test(normalized);
+  if (normalized.length < 10 || normalized.length > 32) return false;
+  if (!PROFILE_KEY_PATTERN.test(normalized)) return false;
+  return normalized.replace(/-/g, '').length >= 10;
 }
 
 export interface RemoteSaveRecord {
@@ -81,7 +85,12 @@ function buildHeaders(config: CloudConfig): Record<string, string> {
 function formatHttpError(status: number): string {
   if (status === 429) return 'Слишком много запросов, подождите минуту';
   if (status === 413) return 'Сохранение слишком большое';
+  if (status === 409) return 'В облаке есть более свежее сохранение — нажмите «Обновить»';
   return `Ошибка сервера (${status})`;
+}
+
+function getUtf8ByteLength(str: string): number {
+  return new TextEncoder().encode(str).length;
 }
 
 function getEdgeFunctionUrl(config: CloudConfig): string {
@@ -171,16 +180,25 @@ export async function pushSaveToCloud(
   }
 
   try {
+    const serializedBody = JSON.stringify({
+      action: 'upsert',
+      profileKey: normalized,
+      stateJson: state,
+      saveVersion: state.saveVersion,
+      clientUpdatedAt: Math.max(0, Math.floor(clientUpdatedAt)),
+    });
+    if (getUtf8ByteLength(serializedBody) > MAX_CLOUD_SAVE_BYTES) {
+      return {
+        ok: false,
+        reason: 'HTTP_ERROR',
+        message: formatHttpError(413),
+      };
+    }
+
     const res = await fetchFn(getEdgeFunctionUrl(config), {
       method: 'POST',
       headers: buildHeaders(config),
-      body: JSON.stringify({
-        action: 'upsert',
-        profileKey: normalized,
-        stateJson: state,
-        saveVersion: state.saveVersion,
-        clientUpdatedAt: Math.max(0, Math.floor(clientUpdatedAt)),
-      }),
+      body: serializedBody,
     });
 
     if (!res.ok) {
@@ -231,17 +249,26 @@ export async function rotateProfileKeyInCloud(
   }
 
   try {
+    const serializedBody = JSON.stringify({
+      action: 'rotate',
+      oldProfileKey: normalizedOld,
+      newProfileKey: normalizedNew,
+      stateJson: state,
+      saveVersion: state.saveVersion,
+      clientUpdatedAt: Math.max(0, Math.floor(clientUpdatedAt)),
+    });
+    if (getUtf8ByteLength(serializedBody) > MAX_CLOUD_SAVE_BYTES) {
+      return {
+        ok: false,
+        reason: 'HTTP_ERROR',
+        message: formatHttpError(413),
+      };
+    }
+
     const res = await fetchFn(getEdgeFunctionUrl(config), {
       method: 'POST',
       headers: buildHeaders(config),
-      body: JSON.stringify({
-        action: 'rotate',
-        oldProfileKey: normalizedOld,
-        newProfileKey: normalizedNew,
-        stateJson: state,
-        saveVersion: state.saveVersion,
-        clientUpdatedAt: Math.max(0, Math.floor(clientUpdatedAt)),
-      }),
+      body: serializedBody,
     });
 
     if (!res.ok) {

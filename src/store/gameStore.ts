@@ -326,6 +326,7 @@ applyThemeToDocument(initialGame.cosmetics.activeThemeId);
 let syncTimer: number | null = null;
 let cloudListenersAttached = false;
 let cloudInitStarted = false;
+let pendingKeyRotation: { oldKey: string; newKey: string; ts: number } | null = null;
 
 export const useGameStore = create<GameStore>((set, get) => {
   const pushToast = (
@@ -1204,18 +1205,18 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     regenerateProfileKey: async () => {
       const currentKey = get().profileKey;
-      let nextKey = generateProfileKey();
-      if (nextKey === currentKey) {
-        nextKey = generateProfileKey();
-      }
-      const now = Date.now();
-      persistSyncMeta({
-        profileKey: nextKey,
-        localUpdatedAt: now,
-        lastSyncedAt: 0,
-      });
 
       if (!isCloudConfigured()) {
+        let nextKey = generateProfileKey();
+        if (nextKey === currentKey) {
+          nextKey = generateProfileKey();
+        }
+        const now = Date.now();
+        persistSyncMeta({
+          profileKey: nextKey,
+          localUpdatedAt: now,
+          lastSyncedAt: 0,
+        });
         set({
           profileKey: nextKey,
           syncStatus: 'disabled',
@@ -1226,30 +1227,52 @@ export const useGameStore = create<GameStore>((set, get) => {
         return { ok: true };
       }
 
+      // Reuse pending rotation attempt for safe idempotent retry if a previous request dropped mid-flight
+      const attempt =
+        pendingKeyRotation && pendingKeyRotation.oldKey === currentKey
+          ? pendingKeyRotation
+          : (() => {
+              let nextKey = generateProfileKey();
+              if (nextKey === currentKey) {
+                nextKey = generateProfileKey();
+              }
+              return { oldKey: currentKey, newKey: nextKey, ts: Date.now() };
+            })();
+      pendingKeyRotation = attempt;
+
       set({
-        profileKey: nextKey,
         syncStatus: 'syncing',
-        lastSyncedAt: 0,
         syncError: null,
       });
 
-      const res = await rotateProfileKeyInCloud(currentKey, nextKey, get().game, now);
+      const res = await rotateProfileKeyInCloud(
+        attempt.oldKey,
+        attempt.newKey,
+        get().game,
+        attempt.ts,
+      );
       if (!res.ok) {
+        if (res.reason !== 'OFFLINE') {
+          // Non-network error (e.g. STALE_SAVE or 429): clear pending rotation so user can sync & retry fresh
+          pendingKeyRotation = null;
+        }
         set({
           syncStatus: res.reason === 'OFFLINE' ? 'offline' : 'error',
           syncError: res.message ?? null,
         });
-        pushToast('Ключ изменён, но облако пока недоступно', 'info');
+        pushToast(res.message ?? 'Не удалось сменить ключ в облаке', 'info');
         return { ok: false, error: res.message ?? 'Не удалось сохранить в облако' };
       }
 
+      pendingKeyRotation = null;
       const syncedAt = Date.now();
       persistSyncMeta({
-        profileKey: nextKey,
-        localUpdatedAt: now,
+        profileKey: attempt.newKey,
+        localUpdatedAt: res.data.clientUpdatedAt,
         lastSyncedAt: syncedAt,
       });
       set({
+        profileKey: attempt.newKey,
         syncStatus: 'synced',
         lastSyncedAt: syncedAt,
         syncError: null,

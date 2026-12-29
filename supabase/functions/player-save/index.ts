@@ -4,7 +4,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
 const MAX_BODY_BYTES = 40_000;
-const PROFILE_KEY_RE = /^[A-Z0-9][A-Z0-9-]{8,30}[A-Z0-9]$/;
+const PROFILE_KEY_RE = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
 
 const ALLOWED_ORIGINS = new Set<string>([
   "https://rainb0wcanary.github.io",
@@ -54,6 +54,7 @@ async function hashClientIp(req: Request): Promise<string> {
   const forwarded = req.headers.get("x-forwarded-for") ?? "";
   const rawIp =
     req.headers.get("cf-connecting-ip") ??
+    req.headers.get("true-client-ip") ??
     forwarded.split(",")[0]?.trim() ??
     req.headers.get("x-real-ip") ??
     "unknown";
@@ -68,7 +69,10 @@ async function hashClientIp(req: Request): Promise<string> {
 function normalizeKey(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const normalized = raw.trim().toUpperCase().replace(/\s+/g, "");
-  return PROFILE_KEY_RE.test(normalized) ? normalized : null;
+  if (normalized.length < 10 || normalized.length > 32) return null;
+  if (!PROFILE_KEY_RE.test(normalized)) return null;
+  if (normalized.replace(/-/g, "").length < 10) return null;
+  return normalized;
 }
 
 async function callRpc<T>(
@@ -106,6 +110,9 @@ async function callRpc<T>(
   }
   if (errMsg.includes("PROFILE_KEY_CONFLICT")) {
     return { ok: false, code: "PROFILE_KEY_CONFLICT", status: 409 };
+  }
+  if (errMsg.includes("STALE_SAVE")) {
+    return { ok: false, code: "STALE_SAVE", status: 409 };
   }
   if (
     errMsg.includes("INVALID_PROFILE_KEY") ||
