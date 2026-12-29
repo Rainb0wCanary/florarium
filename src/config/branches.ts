@@ -350,7 +350,9 @@ export const PRESTIGE_ITEM_NAMES: readonly string[] = [
 ];
 
 export function toRoman(num: number): string {
-  if (num <= 0) return '';
+  if (!Number.isFinite(num) || num <= 0) return '';
+  const safe = Math.floor(num);
+  if (safe > 3999) return String(safe);
   const pairs: [number, string][] = [
     [1000, 'M'],
     [900, 'CM'],
@@ -366,7 +368,7 @@ export function toRoman(num: number): string {
     [4, 'IV'],
     [1, 'I'],
   ];
-  let rem = Math.floor(num);
+  let rem = safe;
   let out = '';
   for (const [val, sym] of pairs) {
     while (rem >= val) {

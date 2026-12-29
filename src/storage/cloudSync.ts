@@ -34,7 +34,7 @@ function randomByte(): number {
   return Math.floor(Math.random() * 256);
 }
 
-/** Generates a readable, high-entropy profile key like FLORA-7K2M-9P4Q */
+/** Generates a readable, high-entropy (60-bit) profile key like FLORA-7K2M-9P4Q-3X8N */
 export function generateProfileKey(prefix = 'FLORA'): string {
   const pick = (len: number) => {
     let out = '';
@@ -43,7 +43,7 @@ export function generateProfileKey(prefix = 'FLORA'): string {
     }
     return out;
   };
-  return `${prefix}-${pick(4)}-${pick(4)}`;
+  return `${prefix}-${pick(4)}-${pick(4)}-${pick(4)}`;
 }
 
 export function normalizeProfileKey(input: string): string {
@@ -78,6 +78,16 @@ function buildHeaders(config: CloudConfig): Record<string, string> {
   return headers;
 }
 
+function formatHttpError(status: number): string {
+  if (status === 429) return 'Слишком много запросов, подождите минуту';
+  if (status === 413) return 'Сохранение слишком большое';
+  return `Ошибка сервера (${status})`;
+}
+
+function getEdgeFunctionUrl(config: CloudConfig): string {
+  return `${config.url}/functions/v1/player-save`;
+}
+
 export async function pullSaveFromCloud(
   profileKey: string,
   config: CloudConfig | null = getCloudConfig(),
@@ -90,27 +100,35 @@ export async function pullSaveFromCloud(
   }
 
   try {
-    const res = await fetchFn(`${config.url}/rest/v1/rpc/load_player_save`, {
+    const res = await fetchFn(getEdgeFunctionUrl(config), {
       method: 'POST',
       headers: buildHeaders(config),
-      body: JSON.stringify({ p_profile_key: normalized }),
+      body: JSON.stringify({
+        action: 'load',
+        profileKey: normalized,
+      }),
     });
 
     if (!res.ok) {
       return {
         ok: false,
         reason: 'HTTP_ERROR',
-        message: `Ошибка сервера (${res.status})`,
+        message: formatHttpError(res.status),
       };
     }
 
-    const rows: unknown = await res.json();
-    if (!Array.isArray(rows) || rows.length === 0) {
+    const payload: unknown = await res.json();
+    const row =
+      payload && typeof payload === 'object' && 'data' in payload
+        ? (payload as { data: unknown }).data
+        : null;
+
+    if (!row || typeof row !== 'object') {
       return { ok: true, data: null };
     }
 
-    const row = rows[0] as Record<string, unknown>;
-    const migrated = migrateSaveData(row.state_json);
+    const record = row as Record<string, unknown>;
+    const migrated = migrateSaveData(record.state_json);
     if (!migrated) {
       return {
         ok: false,
@@ -120,8 +138,8 @@ export async function pullSaveFromCloud(
     }
 
     const clientUpdatedAt =
-      typeof row.client_updated_at === 'number' && Number.isFinite(row.client_updated_at)
-        ? row.client_updated_at
+      typeof record.client_updated_at === 'number' && Number.isFinite(record.client_updated_at)
+        ? record.client_updated_at
         : 0;
 
     return {
@@ -131,7 +149,7 @@ export async function pullSaveFromCloud(
         state: migrated,
         clientUpdatedAt,
         updatedAtIso:
-          typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+          typeof record.updated_at === 'string' ? record.updated_at : new Date().toISOString(),
       },
     };
   } catch {
@@ -153,14 +171,15 @@ export async function pushSaveToCloud(
   }
 
   try {
-    const res = await fetchFn(`${config.url}/rest/v1/rpc/upsert_player_save`, {
+    const res = await fetchFn(getEdgeFunctionUrl(config), {
       method: 'POST',
       headers: buildHeaders(config),
       body: JSON.stringify({
-        p_profile_key: normalized,
-        p_state_json: state,
-        p_save_version: state.saveVersion,
-        p_client_updated_at: Math.max(0, Math.floor(clientUpdatedAt)),
+        action: 'upsert',
+        profileKey: normalized,
+        stateJson: state,
+        saveVersion: state.saveVersion,
+        clientUpdatedAt: Math.max(0, Math.floor(clientUpdatedAt)),
       }),
     });
 
@@ -168,12 +187,77 @@ export async function pushSaveToCloud(
       return {
         ok: false,
         reason: 'HTTP_ERROR',
-        message: `Ошибка сервера (${res.status})`,
+        message: formatHttpError(res.status),
       };
     }
 
-    const rows: unknown = await res.json();
-    const first = Array.isArray(rows) && rows.length > 0 ? (rows[0] as Record<string, unknown>) : null;
+    const payload: unknown = await res.json();
+    const first =
+      payload && typeof payload === 'object' && 'data' in payload && (payload as { data: unknown }).data
+        ? ((payload as { data: unknown }).data as Record<string, unknown>)
+        : null;
+
+    return {
+      ok: true,
+      data: {
+        clientUpdatedAt:
+          first && typeof first.client_updated_at === 'number'
+            ? first.client_updated_at
+            : clientUpdatedAt,
+        updatedAtIso:
+          first && typeof first.updated_at === 'string'
+            ? first.updated_at
+            : new Date().toISOString(),
+      },
+    };
+  } catch {
+    return { ok: false, reason: 'OFFLINE', message: 'Нет соединения с сервером' };
+  }
+}
+
+export async function rotateProfileKeyInCloud(
+  oldProfileKey: string,
+  newProfileKey: string,
+  state: GameState,
+  clientUpdatedAt: number,
+  config: CloudConfig | null = getCloudConfig(),
+  fetchFn: typeof fetch = fetch,
+): Promise<CloudResult<{ clientUpdatedAt: number; updatedAtIso: string }>> {
+  if (!config) return { ok: false, reason: 'NOT_CONFIGURED' };
+  const normalizedOld = normalizeProfileKey(oldProfileKey);
+  const normalizedNew = normalizeProfileKey(newProfileKey);
+  if (!isValidProfileKey(normalizedOld) || !isValidProfileKey(normalizedNew)) {
+    return { ok: false, reason: 'INVALID_KEY', message: 'Неверный формат ключа профиля' };
+  }
+
+  try {
+    const res = await fetchFn(getEdgeFunctionUrl(config), {
+      method: 'POST',
+      headers: buildHeaders(config),
+      body: JSON.stringify({
+        action: 'rotate',
+        oldProfileKey: normalizedOld,
+        newProfileKey: normalizedNew,
+        stateJson: state,
+        saveVersion: state.saveVersion,
+        clientUpdatedAt: Math.max(0, Math.floor(clientUpdatedAt)),
+      }),
+    });
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        reason: 'HTTP_ERROR',
+        message: formatHttpError(res.status),
+      };
+    }
+
+    const payload: unknown = await res.json();
+    const first =
+      payload && typeof payload === 'object' && 'data' in payload && (payload as { data: unknown }).data
+        ? ((payload as { data: unknown }).data as Record<string, unknown>)
+        : null;
+
     return {
       ok: true,
       data: {

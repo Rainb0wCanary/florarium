@@ -8,8 +8,20 @@ import {
   SAVE_VERSION,
 } from '../config/balance';
 import { getBranchByIndex } from '../config/branches';
+import { FRAME_STYLES, SPARKLE_STYLES, THEMES } from '../config/themes';
 import type { CellKey, GameState, GeneratorInstance } from '../types/game';
 import { isWithinMaxGrid, parseCellKey, toCellKey } from './grid';
+
+const MAX_SAFE_TIER = 500;
+const MAX_SAFE_BRANCH_INDEX = 100;
+const MAX_SAFE_NUMBER = Number.MAX_SAFE_INTEGER;
+const MAX_DISCOVERED_ENTRIES = 2000;
+const MAX_HIGHEST_TIER_ENTRIES = 120;
+const MAX_CLAIMED_ACHIEVEMENTS = 500;
+
+const VALID_THEME_IDS = new Set<string>(THEMES.map((t) => t.id));
+const VALID_FRAME_IDS = new Set<string>(FRAME_STYLES.map((f) => f.id));
+const VALID_SPARKLE_IDS = new Set<string>(SPARKLE_STYLES.map((s) => s.id));
 
 export function createInitialState(): GameState {
   return {
@@ -137,15 +149,19 @@ export function migrateSaveData(raw: unknown): GameState | null {
     unlockedCellsRaw.length > 0 ? unlockedCellsRaw : [...base.unlockedCells];
   const unlockedSet = new Set<string>(unlockedCells);
 
-  const num = (val: unknown, fallback: number): number =>
-    typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : fallback;
+  const num = (val: unknown, fallback: number, max = MAX_SAFE_NUMBER): number =>
+    typeof val === 'number' && Number.isFinite(val) && val >= 0
+      ? Math.min(val, max)
+      : fallback;
 
   const rawStats = isPlainObject(raw.stats) ? raw.stats : {};
   const rawCosmetics = isPlainObject(raw.cosmetics) ? raw.cosmetics : {};
   const discoveredItems: Record<string, boolean> = {};
   if (isPlainObject(raw.discoveredItems)) {
+    let count = 0;
     for (const [k, v] of Object.entries(raw.discoveredItems)) {
-      if (!v) continue;
+      if (!v || count >= MAX_DISCOVERED_ENTRIES) continue;
+      if (k.length > 64) continue;
       const colonIdx = k.indexOf(':');
       if (colonIdx > 0) {
         const bId = normalizeBranchId(k.slice(0, colonIdx));
@@ -153,22 +169,30 @@ export function migrateSaveData(raw: unknown): GameState | null {
       } else {
         discoveredItems[k] = true;
       }
+      count++;
     }
   }
 
   const highestTierByBranch: Record<string, number> = {};
   if (isPlainObject(raw.highestTierByBranch)) {
+    let count = 0;
     for (const [k, v] of Object.entries(raw.highestTierByBranch)) {
+      if (count >= MAX_HIGHEST_TIER_ENTRIES) break;
+      if (k.length > 32) continue;
       if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
         const bId = normalizeBranchId(k);
-        highestTierByBranch[bId] = Math.max(highestTierByBranch[bId] ?? 0, v);
+        const clampedTier = Math.min(MAX_SAFE_TIER, Math.floor(v));
+        highestTierByBranch[bId] = Math.max(highestTierByBranch[bId] ?? 0, clampedTier);
+        count++;
       }
     }
   }
 
   const claimedAchievements = isPlainObject(raw.claimedAchievements)
     ? (Object.fromEntries(
-        Object.entries(raw.claimedAchievements).filter(([, v]) => Boolean(v)),
+        Object.entries(raw.claimedAchievements)
+          .filter(([k, v]) => Boolean(v) && k.length <= 64)
+          .slice(0, MAX_CLAIMED_ACHIEVEMENTS),
       ) as Record<string, boolean>)
     : {};
 
@@ -231,8 +255,8 @@ export function migrateSaveData(raw: unknown): GameState | null {
         items[shifted] = {
           id: v.id,
           branchId,
-          tier: Math.max(1, Math.floor(v.tier)),
-          ...(typeof v.createdAt === 'number' ? { createdAt: v.createdAt } : {}),
+          tier: Math.min(MAX_SAFE_TIER, Math.max(1, Math.floor(v.tier))),
+          ...(typeof v.createdAt === 'number' && Number.isFinite(v.createdAt) ? { createdAt: v.createdAt } : {}),
         };
         maxExistingId = Math.max(maxExistingId, extractItemNumericId(v.id));
       }
@@ -252,7 +276,7 @@ export function migrateSaveData(raw: unknown): GameState | null {
               ? {
                   id: p.item.id,
                   branchId: normalizeBranchId(p.item.branchId),
-                  tier: Math.max(1, Math.floor(p.item.tier)),
+                  tier: Math.min(MAX_SAFE_TIER, Math.max(1, Math.floor(p.item.tier))),
                 }
               : null;
           if (it) {
@@ -271,10 +295,15 @@ export function migrateSaveData(raw: unknown): GameState | null {
         new Set(
           raw.unlockedBranchIndices.filter(
             (idx): idx is number =>
-              typeof idx === 'number' && Number.isInteger(idx) && idx >= 0,
+              typeof idx === 'number' &&
+              Number.isInteger(idx) &&
+              idx >= 0 &&
+              idx <= MAX_SAFE_BRANCH_INDEX,
           ),
         ),
-      ).sort((a, b) => a - b)
+      )
+        .sort((a, b) => a - b)
+        .slice(0, MAX_SAFE_BRANCH_INDEX + 1)
     : [0];
   if (!unlockedBranchIndices.includes(0)) unlockedBranchIndices.unshift(0);
 
@@ -328,13 +357,34 @@ export function migrateSaveData(raw: unknown): GameState | null {
   }
 
   const unlockedThemes = Array.isArray(rawCosmetics.unlockedThemes)
-    ? Array.from(new Set(['morning_peony', ...rawCosmetics.unlockedThemes]))
+    ? Array.from(
+        new Set([
+          'morning_peony',
+          ...rawCosmetics.unlockedThemes.filter(
+            (id): id is string => typeof id === 'string' && VALID_THEME_IDS.has(id),
+          ),
+        ]),
+      )
     : base.cosmetics.unlockedThemes;
   const unlockedFrames = Array.isArray(rawCosmetics.unlockedFrames)
-    ? Array.from(new Set(['porcelain', ...rawCosmetics.unlockedFrames]))
+    ? Array.from(
+        new Set([
+          'porcelain',
+          ...rawCosmetics.unlockedFrames.filter(
+            (id): id is string => typeof id === 'string' && VALID_FRAME_IDS.has(id),
+          ),
+        ]),
+      )
     : base.cosmetics.unlockedFrames;
   const unlockedSparkles = Array.isArray(rawCosmetics.unlockedSparkles)
-    ? Array.from(new Set(['petals', ...rawCosmetics.unlockedSparkles]))
+    ? Array.from(
+        new Set([
+          'petals',
+          ...rawCosmetics.unlockedSparkles.filter(
+            (id): id is string => typeof id === 'string' && VALID_SPARKLE_IDS.has(id),
+          ),
+        ]),
+      )
     : base.cosmetics.unlockedSparkles;
 
   return {

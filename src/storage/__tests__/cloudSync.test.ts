@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInitialState } from '../../engine/serialization';
+import { toRoman } from '../../config/branches';
+import { createInitialState, migrateSaveData } from '../../engine/serialization';
 import {
   chooseNewerState,
   generateProfileKey,
@@ -7,6 +8,7 @@ import {
   normalizeProfileKey,
   pullSaveFromCloud,
   pushSaveToCloud,
+  rotateProfileKeyInCloud,
   type CloudConfig,
 } from '../cloudSync';
 
@@ -16,10 +18,12 @@ const TEST_CONFIG: CloudConfig = {
 };
 
 describe('cloudSync', () => {
-  it('generates and validates readable profile keys', () => {
+  it('generates high-entropy keys and stays compatible with legacy keys', () => {
     const key = generateProfileKey();
-    expect(key).toMatch(/^FLORA-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    expect(key).toMatch(/^FLORA-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
     expect(isValidProfileKey(key)).toBe(true);
+    // Legacy 2-segment keys remain valid
+    expect(isValidProfileKey('FLORA-7K2M-9P4Q')).toBe(true);
     expect(normalizeProfileKey('  flora-7k2m-9p4q ')).toBe('FLORA-7K2M-9P4Q');
     expect(isValidProfileKey('short')).toBe(false);
     expect(isValidProfileKey('bad key!@#')).toBe(false);
@@ -48,12 +52,12 @@ describe('cloudSync', () => {
     ).toBe('local');
   });
 
-  it('pushes saves to Supabase RPC with expected headers and payload', async () => {
+  it('pushes saves to player-save Edge Function with expected headers and payload', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => [
-        { client_updated_at: 5000, updated_at: '2026-12-26T01:00:00Z' },
-      ],
+      json: async () => ({
+        data: { client_updated_at: 5000, updated_at: '2026-12-26T01:00:00Z' },
+      }),
     });
     const state = { ...createInitialState(), coins: 42 };
     const res = await pushSaveToCloud(
@@ -67,10 +71,12 @@ describe('cloudSync', () => {
     expect(res.ok).toBe(true);
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [url, init] = mockFetch.mock.calls[0];
-    expect(url).toBe('https://example.supabase.co/rest/v1/rpc/upsert_player_save');
+    expect(url).toBe('https://example.supabase.co/functions/v1/player-save');
     expect(init.headers.apikey).toBe('test-anon-key');
     expect(init.headers.Authorization).toBeUndefined();
-    expect(JSON.parse(init.body).p_profile_key).toBe('FLORA-AAAA-BBBB');
+    const body = JSON.parse(init.body);
+    expect(body.action).toBe('upsert');
+    expect(body.profileKey).toBe('FLORA-AAAA-BBBB');
 
     // Legacy JWT anon key should still include Authorization: Bearer
     const jwtConfig: CloudConfig = {
@@ -79,7 +85,9 @@ describe('cloudSync', () => {
     };
     const jwtFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => [{ client_updated_at: 5000, updated_at: '2026-12-26T01:00:00Z' }],
+      json: async () => ({
+        data: { client_updated_at: 5000, updated_at: '2026-12-26T01:00:00Z' },
+      }),
     });
     await pushSaveToCloud(
       'FLORA-AAAA-BBBB',
@@ -93,19 +101,19 @@ describe('cloudSync', () => {
     );
   });
 
-  it('pulls saves from Supabase RPC, handles missing profile and network errors', async () => {
+  it('pulls saves from player-save Edge Function and handles missing, rate-limited, and offline states', async () => {
     const savedState = { ...createInitialState(), coins: 777, bestRecordScore: 120 };
     const okFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => [
-        {
+      json: async () => ({
+        data: {
           profile_key: 'FLORA-AAAA-BBBB',
           save_version: 1,
           state_json: savedState,
           client_updated_at: 9999,
           updated_at: '2026-12-26T02:00:00Z',
         },
-      ],
+      }),
     });
 
     const found = await pullSaveFromCloud(
@@ -121,7 +129,7 @@ describe('cloudSync', () => {
 
     const emptyFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => [],
+      json: async () => ({ data: null }),
     });
     const missing = await pullSaveFromCloud(
       'FLORA-AAAA-CCCC',
@@ -131,6 +139,21 @@ describe('cloudSync', () => {
     expect(missing.ok).toBe(true);
     if (missing.ok) expect(missing.data).toBeNull();
 
+    const rateLimitFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+    });
+    const limited = await pullSaveFromCloud(
+      'FLORA-AAAA-BBBB',
+      TEST_CONFIG,
+      rateLimitFetch as unknown as typeof fetch,
+    );
+    expect(limited.ok).toBe(false);
+    if (!limited.ok) {
+      expect(limited.reason).toBe('HTTP_ERROR');
+      expect(limited.message).toContain('Слишком много запросов');
+    }
+
     const failFetch = vi.fn().mockRejectedValue(new Error('network down'));
     const offline = await pullSaveFromCloud(
       'FLORA-AAAA-BBBB',
@@ -139,5 +162,63 @@ describe('cloudSync', () => {
     );
     expect(offline.ok).toBe(false);
     if (!offline.ok) expect(offline.reason).toBe('OFFLINE');
+  });
+
+  it('rotates profile keys atomically via player-save Edge Function', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: { client_updated_at: 8000, updated_at: '2026-12-26T03:00:00Z' },
+      }),
+    });
+    const state = createInitialState();
+    const res = await rotateProfileKeyInCloud(
+      'FLORA-AAAA-BBBB',
+      'FLORA-CCCC-DDDD-EEEE',
+      state,
+      8000,
+      TEST_CONFIG,
+      mockFetch as unknown as typeof fetch,
+    );
+    expect(res.ok).toBe(true);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body.action).toBe('rotate');
+    expect(body.oldProfileKey).toBe('FLORA-AAAA-BBBB');
+    expect(body.newProfileKey).toBe('FLORA-CCCC-DDDD-EEEE');
+  });
+
+  it('clamps extreme tiers, branch indices, and invalid cosmetics against poisoned saves', () => {
+    expect(toRoman(1e12)).toBe('1000000000000');
+
+    const base = createInitialState();
+    const poisoned = {
+      ...base,
+      items: {
+        [base.unlockedCells[0]]: {
+          id: 'it_1',
+          branchId: 'sakura',
+          tier: 1e12,
+        },
+      },
+      unlockedBranchIndices: [0, 999999999],
+      cosmetics: {
+        activeThemeId: 'evil_theme',
+        activeFrameId: 'evil_frame',
+        activeSparkleId: 'evil_sparkle',
+        unlockedThemes: ['morning_peony', 'evil_theme'],
+        unlockedFrames: ['porcelain', 'evil_frame'],
+        unlockedSparkles: ['petals', 'evil_sparkle'],
+      },
+    };
+
+    const safe = migrateSaveData(poisoned);
+    expect(safe).not.toBeNull();
+    if (safe) {
+      expect(safe.items[base.unlockedCells[0]].tier).toBeLessThanOrEqual(500);
+      expect(safe.unlockedBranchIndices).toEqual([0]);
+      expect(safe.cosmetics.unlockedThemes).toEqual(['morning_peony']);
+      expect(safe.cosmetics.unlockedFrames).toEqual(['porcelain']);
+      expect(safe.cosmetics.unlockedSparkles).toEqual(['petals']);
+    }
   });
 });

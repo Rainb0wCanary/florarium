@@ -44,6 +44,7 @@ import {
   normalizeProfileKey,
   pullSaveFromCloud,
   pushSaveToCloud,
+  rotateProfileKeyInCloud,
 } from '../storage/cloudSync';
 import {
   loadGameBackupFromIdb,
@@ -1232,7 +1233,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         syncError: null,
       });
 
-      const res = await pushSaveToCloud(nextKey, get().game, now);
+      const res = await rotateProfileKeyInCloud(currentKey, nextKey, get().game, now);
       if (!res.ok) {
         set({
           syncStatus: res.reason === 'OFFLINE' ? 'offline' : 'error',
