@@ -221,6 +221,90 @@ export const GeneratorShopModal: React.FC = () => {
         {activeTab === 'diamonds' ? (
           <div className="sheet-scroll flex-1 p-4 flex flex-col gap-3">
             <h3 className="text-[12.5px] font-extrabold px-1" style={{ color: 'var(--text-secondary)' }}>
+              Обмен валюты
+            </h3>
+
+            {/* Coin-to-Diamond exchange card */}
+            <div
+              className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: canExchange ? 'var(--accent-secondary)' : 'var(--tray-border)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    background: 'var(--card-inner-bg)',
+                    borderColor: 'var(--tray-border)',
+                  }}
+                >
+                  <Gem className="w-5 h-5" style={{ color: 'var(--accent-secondary)' }} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-[14px] font-extrabold leading-tight">
+                    Обмен монет на алмазы
+                  </h4>
+                  <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    Получить +{DIAMOND_EXCHANGE_AMOUNT} 💎 для расширения поля
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={!canExchange}
+                onClick={exchangeDiamonds}
+                className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                style={{ background: 'var(--accent-secondary)' }}
+              >
+                <Coins className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{formatCompact(exchangeCost, compactNumbers)}</span>
+              </button>
+            </div>
+
+            {/* Direct Diamond-to-Coin exchange card (unfavorable emergency rate) */}
+            <div
+              className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: 'var(--tray-border)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    background: 'var(--card-inner-bg)',
+                    borderColor: 'var(--tray-border)',
+                  }}
+                >
+                  <Coins className="w-5 h-5" style={{ color: 'var(--accent-gold)' }} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-[14px] font-extrabold leading-tight">
+                    Обмен алмазов на монеты
+                  </h4>
+                  <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    Получить +{formatCompact(diamondToCoinsReward, compactNumbers)} 🪙 (экстренный курс)
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={!canExchangeToCoins}
+                onClick={exchangeDiamondsToCoins}
+                className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                style={{ background: 'var(--accent-gold)' }}
+              >
+                <Gem className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{DIAMOND_TO_COINS_COST}</span>
+              </button>
+            </div>
+
+            <h3 className="text-[12.5px] font-extrabold px-1 pt-2" style={{ color: 'var(--text-secondary)' }}>
               Постоянные усиления сада
             </h3>
 
@@ -669,90 +753,6 @@ export const GeneratorShopModal: React.FC = () => {
           </div>
 
         <div className="sheet-scroll flex-1 p-4 flex flex-col gap-3">
-          {genFilter === 'all' && familyFilter === 'all' && (
-          <>
-          {/* Coin-to-Diamond exchange card */}
-          <div
-            className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
-            style={{
-              background: 'var(--cell-open-bg)',
-              borderColor: canExchange ? 'var(--accent-secondary)' : 'var(--tray-border)',
-            }}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
-                style={{
-                  background: 'var(--card-inner-bg)',
-                  borderColor: 'var(--tray-border)',
-                }}
-              >
-                <Gem className="w-5 h-5" style={{ color: 'var(--accent-secondary)' }} />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-[14px] font-extrabold leading-tight">
-                  Обмен монет на алмазы
-                </h3>
-                <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  Получить +{DIAMOND_EXCHANGE_AMOUNT} 💎 для расширения поля
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!canExchange}
-              onClick={exchangeDiamonds}
-              className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
-              style={{ background: 'var(--accent-secondary)' }}
-            >
-              <Coins className="w-3.5 h-3.5" />
-              <span className="tabular-nums">{formatCompact(exchangeCost, compactNumbers)}</span>
-            </button>
-          </div>
-
-          {/* Direct Diamond-to-Coin exchange card (unfavorable emergency rate) */}
-          <div
-            className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
-            style={{
-              background: 'var(--cell-open-bg)',
-              borderColor: 'var(--tray-border)',
-            }}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
-                style={{
-                  background: 'var(--card-inner-bg)',
-                  borderColor: 'var(--tray-border)',
-                }}
-              >
-                <Coins className="w-5 h-5" style={{ color: 'var(--accent-gold)' }} />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-[14px] font-extrabold leading-tight">
-                  Обмен алмазов на монеты
-                </h3>
-                <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  Получить +{formatCompact(diamondToCoinsReward, compactNumbers)} 🪙 (экстренный курс)
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!canExchangeToCoins}
-              onClick={exchangeDiamondsToCoins}
-              className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
-              style={{ background: 'var(--accent-gold)' }}
-            >
-              <Gem className="w-3.5 h-3.5" />
-              <span className="tabular-nums">{DIAMOND_TO_COINS_COST}</span>
-            </button>
-          </div>
-          </>
-          )}
-
           {filteredBranchIndices.length === 0 ? (
             <div
               className="rounded-2xl p-6 text-center text-[13px] font-bold border"
