@@ -4,6 +4,7 @@ import {
   DIAMOND_EXCHANGE_AMOUNT,
   GENERATOR_PURCHASE_BONUS_DIAMONDS,
   MIN_TIER_LEVELS,
+  TIMED_BOOSTER_CRIT_BONUS,
   getCritChanceForLevel,
   getCritUpgradeCost,
   getDiamondCritBonus,
@@ -147,10 +148,13 @@ export function activateGenerator(
 
   // Spawn exactly 1 item in the closest empty unlocked cell to the generator
   const targetCell = orderedCells[0];
+  const critBoosterBonus =
+    (state.activeBoosters?.crit_boost ?? 0) > now ? TIMED_BOOSTER_CRIT_BONUS : 0;
   const critChance = Math.min(
     0.95,
     getCritChanceForLevel(gen.critLevel) +
-      getDiamondCritBonus(state.diamondUpgrades?.critBoostLevel ?? 0),
+      getDiamondCritBonus(state.diamondUpgrades?.critBoostLevel ?? 0) +
+      critBoosterBonus,
   );
   const minTier = getMinTierForLevel(gen.minTierLevel);
 

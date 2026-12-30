@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Coins,
   Flame,
   Gem,
   Lock,
   Sparkles,
+  Timer,
   TrendingUp,
   Wand2,
   X,
@@ -21,6 +22,7 @@ import {
   DIAMOND_CRIT_BOOST_STEP,
   DIAMOND_EXCHANGE_AMOUNT,
   GENERATOR_PURCHASE_BONUS_DIAMONDS,
+  TIMED_BOOSTERS,
   getCoinChestReward,
   getCritChanceForLevel,
   getDiamondExchangeCost,
@@ -38,7 +40,7 @@ import {
   getNextAvailableBranchIndex,
 } from '../../engine';
 import { useGameStore } from '../../store/gameStore';
-import { formatCompact } from '../../utils/format';
+import { formatCompact, formatCountdown } from '../../utils/format';
 
 export const GeneratorShopModal: React.FC = () => {
   const game = useGameStore((s) => s.game);
@@ -49,11 +51,32 @@ export const GeneratorShopModal: React.FC = () => {
   const purchaseCoinChest = useGameStore((s) => s.purchaseCoinChest);
   const purchaseHighSpawn = useGameStore((s) => s.purchaseHighSpawn);
   const purchaseBlessUpgrade = useGameStore((s) => s.purchaseBlessUpgrade);
+  const purchaseTimedBooster = useGameStore((s) => s.purchaseTimedBooster);
   const upgradeCrit = useGameStore((s) => s.upgradeCrit);
   const upgradeMinTier = useGameStore((s) => s.upgradeMinTier);
   const isDark = getThemeDefinition(game.cosmetics.activeThemeId).isDark;
 
-  const [activeTab, setActiveTab] = useState<'generators' | 'diamonds'>('generators');
+  const activeTab = useGameStore((s) => s.shopTab);
+  const setActiveTab = useGameStore((s) => s.setShopTab);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t0 = Date.now();
+    setNowMs(t0);
+    const hasActive = TIMED_BOOSTERS.some(
+      (b) => (game.activeBoosters?.[b.id] ?? 0) > t0,
+    );
+    if (!hasActive) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNowMs(t);
+      const stillActive = TIMED_BOOSTERS.some(
+        (b) => (game.activeBoosters?.[b.id] ?? 0) > t,
+      );
+      if (!stillActive) window.clearInterval(id);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [game.activeBoosters]);
 
   const exchangeCost = getDiamondExchangeCost(
     game.unlockedBranchIndices.length,
@@ -311,6 +334,88 @@ export const GeneratorShopModal: React.FC = () => {
                 )}
               </button>
             </div>
+
+            <h3 className="text-[12.5px] font-extrabold px-1 pt-2" style={{ color: 'var(--text-secondary)' }}>
+              Временные бустеры (5 мин · по 1 разу)
+            </h3>
+
+            {TIMED_BOOSTERS.map((booster) => {
+              const remainingMs = (game.activeBoosters?.[booster.id] ?? 0) - nowMs;
+              const isActive = remainingMs > 0;
+              const accent =
+                booster.id === 'coins_2x'
+                  ? 'var(--accent-gold)'
+                  : booster.id === 'diamonds_boost'
+                    ? 'var(--accent-secondary)'
+                    : 'var(--accent-mint)';
+
+              return (
+                <div
+                  key={booster.id}
+                  className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+                  style={{
+                    background: isActive
+                      ? 'rgba(241, 190, 98, 0.12)'
+                      : 'var(--cell-open-bg)',
+                    borderColor: isActive ? accent : 'var(--tray-border)',
+                  }}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                      style={{
+                        background: 'var(--card-inner-bg)',
+                        borderColor: isActive ? accent : 'var(--tray-border)',
+                      }}
+                    >
+                      {booster.id === 'coins_2x' ? (
+                        <Coins className="w-5 h-5" style={{ color: accent }} />
+                      ) : booster.id === 'diamonds_boost' ? (
+                        <Gem className="w-5 h-5" style={{ color: accent }} />
+                      ) : (
+                        <Sparkles className="w-5 h-5" style={{ color: accent }} />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-[14px] font-extrabold leading-tight">
+                        {booster.title}
+                      </h4>
+                      <p
+                        className="text-[11.5px] font-semibold mt-0.5"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {booster.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  {isActive ? (
+                    <span
+                      className="shrink-0 rounded-2xl px-3 py-2 text-[12px] font-extrabold tabular-nums flex items-center gap-1 border"
+                      style={{
+                        background: 'var(--card-inner-bg)',
+                        borderColor: accent,
+                        color: accent,
+                      }}
+                    >
+                      <Timer className="w-3.5 h-3.5" />
+                      {formatCountdown(remainingMs)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={game.diamonds < booster.diamondCost}
+                      onClick={() => purchaseTimedBooster(booster.id)}
+                      className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                      style={{ background: accent }}
+                    >
+                      <Gem className="w-3.5 h-3.5" />
+                      <span className="tabular-nums">{booster.diamondCost}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
 
             <h3 className="text-[12.5px] font-extrabold px-1 pt-2" style={{ color: 'var(--text-secondary)' }}>
               Мгновенные бустеры

@@ -1,4 +1,5 @@
 import {
+  TIMED_BOOSTER_DIAMOND_DROP_CHANCE,
   getComboMilestoneDiamonds,
   getDiscoveryDiamonds,
   getEffectiveComboWindowMs,
@@ -101,6 +102,7 @@ export function applyMergeOutcome(
   newTier: number,
   targetCellKey: CellKey,
   now: number,
+  rng: () => number = Math.random,
 ): {
   state: GameState;
   mergedItem: ItemInstance;
@@ -118,15 +120,27 @@ export function applyMergeOutcome(
     baseState.lastMergeAt > 0 && now - baseState.lastMergeAt <= comboWindowMs;
   const comboCount = isComboContinued ? baseState.comboCount + 1 : 1;
 
+  const coinsBoosterActive = (baseState.activeBoosters?.coins_2x ?? 0) > now;
+  const diamondsBoosterActive =
+    (baseState.activeBoosters?.diamonds_boost ?? 0) > now;
+
   const coinsEarned = getMergeCoins(
     newTier,
     comboCount,
     baseState.diamondUpgrades?.coinBoostLevel ?? 0,
+    coinsBoosterActive,
   );
   const scoreEarned = getMergeScore(newTier, comboCount);
+  const boosterDiamondDrop =
+    diamondsBoosterActive &&
+    newTier >= 3 &&
+    rng() < TIMED_BOOSTER_DIAMOND_DROP_CHANCE
+      ? 1
+      : 0;
   const bonusDiamonds =
     getHighTierMergeDiamonds(newTier) +
-    getComboMilestoneDiamonds(comboCount, newTier);
+    getComboMilestoneDiamonds(comboCount, newTier) +
+    boosterDiamondDrop;
 
   const { id, nextCounter } = allocateItemId(baseState);
   const mergedItem: ItemInstance = {

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { soundEngine } from '../audio/soundEngine';
 import { formatCompact } from '../utils/format';
-import { STORAGE_KEY } from '../config/balance';
+import { STORAGE_KEY, getTimedBoosterConfig } from '../config/balance';
 import { getBranchDefinition, getItemDisplayName } from '../config/branches';
 import { SPARKLE_STYLES, getThemeDefinition } from '../config/themes';
 import {
@@ -11,6 +11,7 @@ import {
   buyDiamondHighSpawn,
   buyDiamondUpgrade,
   buyGenerator,
+  buyTimedBooster,
   claimAchievementReward,
   createInitialState,
   deleteBoardItem,
@@ -64,6 +65,7 @@ import type {
   GameState,
   SparkleStyleId,
   ThemeId,
+  TimedBoosterId,
 } from '../types/game';
 
 export type SyncStatus =
@@ -104,6 +106,7 @@ export interface FloatingEffect {
 export interface GameStore {
   game: GameState;
   activeModal: ModalType;
+  shopTab: 'generators' | 'diamonds';
   selectedCellKey: CellKey | null;
   selectedPocketIndex: number | null;
   movingGeneratorId: string | null;
@@ -124,6 +127,8 @@ export interface GameStore {
 
   // UI controls
   setActiveModal: (modal: ModalType) => void;
+  setShopTab: (tab: 'generators' | 'diamonds') => void;
+  openDiamondShop: () => void;
   setSelectedCellKey: (key: CellKey | null) => void;
   setSelectedPocketIndex: (idx: number | null) => void;
   setMovingGeneratorId: (id: string | null) => void;
@@ -154,6 +159,7 @@ export interface GameStore {
   purchaseCoinChest: () => boolean;
   purchaseHighSpawn: () => boolean;
   purchaseBlessUpgrade: () => boolean;
+  purchaseTimedBooster: (boosterId: TimedBoosterId) => boolean;
   upgradeCrit: (generatorId: string) => void;
   upgradeMinTier: (generatorId: string) => void;
   unlockPocket: (slotIndex: number) => void;
@@ -488,6 +494,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     floatingEffects: [],
     toasts: [],
     lastMergePopCell: null,
+    shopTab: 'generators',
     cloudConfigured: cloudEnabledAtBoot,
     profileKey: initialMeta.profileKey,
     syncStatus: cloudEnabledAtBoot ? 'idle' : 'disabled',
@@ -497,6 +504,13 @@ export const useGameStore = create<GameStore>((set, get) => {
     setActiveModal: (modal) =>
       set({
         activeModal: modal,
+        pendingUnlockCellKey: null,
+      }),
+    setShopTab: (tab) => set({ shopTab: tab }),
+    openDiamondShop: () =>
+      set({
+        activeModal: 'shop',
+        shopTab: 'diamonds',
         pendingUnlockCellKey: null,
       }),
     setSelectedCellKey: (key) =>
@@ -869,6 +883,24 @@ export const useGameStore = create<GameStore>((set, get) => {
         );
       }
       set({ activeModal: null });
+      return true;
+    },
+
+    purchaseTimedBooster: (boosterId) => {
+      soundEngine.unlock();
+      const res = buyTimedBooster(get().game, boosterId);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'BOOSTER_ALREADY_ACTIVE') {
+          pushToast('Этот бустер уже активен', 'info');
+        } else if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов', 'info');
+        }
+        return false;
+      }
+      soundEngine.playUnlock();
+      commitState(res.state);
+      const cfg = getTimedBoosterConfig(boosterId);
+      pushToast(`${cfg.title}: активен 5 мин!`, 'gold');
       return true;
     },
 

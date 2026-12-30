@@ -1,4 +1,4 @@
-import type { CellKey } from '../types/game';
+import type { CellKey, TimedBoosterId } from '../types/game';
 
 export const SAVE_VERSION = 1;
 export const STORAGE_KEY = 'florarium_save_v1';
@@ -58,6 +58,50 @@ export const DIAMOND_COIN_CHEST_COST = 20;
 export const DIAMOND_HIGH_SPAWN_COST = 35;
 export const DIAMOND_HIGH_SPAWN_MAX_TIER = 14;
 export const DIAMOND_BLESS_UPGRADE_COST = 60;
+
+export const TIMED_BOOSTER_DURATION_MS = 5 * 60 * 1000;
+export const TIMED_BOOSTER_DIAMOND_DROP_CHANCE = 0.25;
+export const TIMED_BOOSTER_CRIT_BONUS = 0.15;
+
+export interface TimedBoosterConfig {
+  id: TimedBoosterId;
+  title: string;
+  shortLabel: string;
+  description: string;
+  diamondCost: number;
+  durationMs: number;
+}
+
+export const TIMED_BOOSTERS: readonly TimedBoosterConfig[] = [
+  {
+    id: 'coins_2x',
+    title: 'Золотой ливень',
+    shortLabel: '×2 мон.',
+    description: '+100% к монетам за каждое слияние на 5 минут',
+    diamondCost: 25,
+    durationMs: TIMED_BOOSTER_DURATION_MS,
+  },
+  {
+    id: 'diamonds_boost',
+    title: 'Алмазная роса',
+    shortLabel: '+💎 шанс',
+    description: '25% шанс получить +1 💎 за каждое слияние (тир 3+) на 5 минут',
+    diamondCost: 40,
+    durationMs: TIMED_BOOSTER_DURATION_MS,
+  },
+  {
+    id: 'crit_boost',
+    title: 'Крит-цветение',
+    shortLabel: '+15% крит',
+    description: '+15% к шансу крит-спавна всех генераторов на 5 минут',
+    diamondCost: 30,
+    durationMs: TIMED_BOOSTER_DURATION_MS,
+  },
+];
+
+export function getTimedBoosterConfig(id: TimedBoosterId): TimedBoosterConfig {
+  return TIMED_BOOSTERS.find((b) => b.id === id) ?? TIMED_BOOSTERS[0];
+}
 
 export const ITEMS_PER_RANK = 12;
 
@@ -138,12 +182,16 @@ export function getMergeCoins(
   newTier: number,
   comboCount: number,
   coinBoostLevel: number = 0,
+  coinsBoosterActive: boolean = false,
 ): number {
   const comboMult = getComboMultiplier(comboCount);
   const coinBoost = getDiamondCoinBoostMultiplier(coinBoostLevel);
+  const timedMult = coinsBoosterActive ? 2 : 1;
   return Math.max(
     2,
-    Math.round(2.0 * Math.pow(1.42, Math.max(0, newTier - 1)) * comboMult * coinBoost),
+    Math.round(
+      2.0 * Math.pow(1.42, Math.max(0, newTier - 1)) * comboMult * coinBoost * timedMult,
+    ),
   );
 }
 

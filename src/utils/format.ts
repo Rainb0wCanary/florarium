@@ -59,3 +59,13 @@ export function formatScore(num: number): string {
   if (Math.abs(num) < 1_000_000) return Math.round(num).toLocaleString('ru-RU');
   return formatWithSuffix(num, true);
 }
+
+/**
+ * Formats remaining milliseconds as MM:SS for timed booster countdowns.
+ */
+export function formatCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}

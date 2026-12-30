@@ -6,10 +6,17 @@ import {
   INITIAL_POCKET_SLOTS,
   MAX_GRID_COLS,
   SAVE_VERSION,
+  TIMED_BOOSTER_DURATION_MS,
 } from '../config/balance';
 import { getBranchByIndex } from '../config/branches';
 import { FRAME_STYLES, SPARKLE_STYLES, THEMES } from '../config/themes';
-import type { CellKey, GameState, GeneratorInstance } from '../types/game';
+import type {
+  ActiveBoosters,
+  CellKey,
+  GameState,
+  GeneratorInstance,
+  TimedBoosterId,
+} from '../types/game';
 import { isWithinMaxGrid, parseCellKey, toCellKey } from './grid';
 
 const MAX_SAFE_TIER = 500;
@@ -22,6 +29,11 @@ const MAX_CLAIMED_ACHIEVEMENTS = 500;
 const VALID_THEME_IDS = new Set<string>(THEMES.map((t) => t.id));
 const VALID_FRAME_IDS = new Set<string>(FRAME_STYLES.map((f) => f.id));
 const VALID_SPARKLE_IDS = new Set<string>(SPARKLE_STYLES.map((s) => s.id));
+const VALID_BOOSTER_IDS: readonly TimedBoosterId[] = [
+  'coins_2x',
+  'diamonds_boost',
+  'crit_boost',
+];
 
 export function createInitialState(): GameState {
   return {
@@ -59,6 +71,7 @@ export function createInitialState(): GameState {
       comboTimeLevel: 0,
       critBoostLevel: 0,
     },
+    activeBoosters: {},
     cosmetics: {
       activeThemeId: 'morning_peony',
       activeFrameId: 'porcelain',
@@ -388,6 +401,18 @@ export function migrateSaveData(raw: unknown): GameState | null {
       )
     : base.cosmetics.unlockedSparkles;
 
+  const now = Date.now();
+  const maxBoosterExpires = now + TIMED_BOOSTER_DURATION_MS;
+  const activeBoosters: ActiveBoosters = {};
+  if (isPlainObject(raw.activeBoosters)) {
+    for (const id of VALID_BOOSTER_IDS) {
+      const exp = raw.activeBoosters[id];
+      if (typeof exp === 'number' && Number.isFinite(exp) && exp > now) {
+        activeBoosters[id] = Math.min(exp, maxBoosterExpires);
+      }
+    }
+  }
+
   return {
     saveVersion: SAVE_VERSION,
     unlockedCells,
@@ -456,6 +481,7 @@ export function migrateSaveData(raw: unknown): GameState | null {
         ),
       ),
     },
+    activeBoosters,
     cosmetics: {
       activeThemeId: (typeof rawCosmetics.activeThemeId === 'string' &&
       unlockedThemes.includes(rawCosmetics.activeThemeId)

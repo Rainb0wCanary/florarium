@@ -10,7 +10,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5,
     stage: 1,
     totalStages: 16,
-    reward: { diamonds: 8 },
+    reward: { diamonds: 4 },
   },
   {
     id: 'discoverer_1',
@@ -20,7 +20,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 10,
     stage: 2,
     totalStages: 16,
-    reward: { diamonds: 14 },
+    reward: { diamonds: 6 },
   },
   {
     id: 'discoverer_1b',
@@ -30,7 +30,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 18,
     stage: 3,
     totalStages: 16,
-    reward: { diamonds: 20 },
+    reward: { diamonds: 9 },
   },
   {
     id: 'discoverer_2',
@@ -40,7 +40,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 25,
     stage: 4,
     totalStages: 16,
-    reward: { diamonds: 26, sparkleId: 'stardust', label: 'Искры «Звёздная пыль»' },
+    reward: { diamonds: 10, sparkleId: 'stardust', label: 'Искры «Звёздная пыль»' },
   },
   {
     id: 'discoverer_2b',
@@ -50,7 +50,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 38,
     stage: 5,
     totalStages: 16,
-    reward: { diamonds: 34 },
+    reward: { diamonds: 12 },
   },
   {
     id: 'discoverer_3',
@@ -60,7 +60,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 50,
     stage: 6,
     totalStages: 16,
-    reward: { diamonds: 45, frameId: 'crystal_facet', label: 'Рамки «Хрустальная грань»' },
+    reward: { diamonds: 16, frameId: 'crystal_facet', label: 'Рамки «Хрустальная грань»' },
   },
   {
     id: 'discoverer_4',
@@ -70,7 +70,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 100,
     stage: 7,
     totalStages: 16,
-    reward: { diamonds: 75 },
+    reward: { diamonds: 19 },
   },
   {
     id: 'discoverer_5',
@@ -80,7 +80,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 150,
     stage: 8,
     totalStages: 16,
-    reward: { diamonds: 110 },
+    reward: { diamonds: 30 },
   },
   {
     id: 'discoverer_6',
@@ -90,7 +90,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 200,
     stage: 9,
     totalStages: 16,
-    reward: { diamonds: 150 },
+    reward: { diamonds: 40 },
   },
   {
     id: 'discoverer_7',
@@ -100,7 +100,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 250,
     stage: 10,
     totalStages: 16,
-    reward: { diamonds: 220 },
+    reward: { diamonds: 50 },
   },
   {
     id: 'discoverer_8',
@@ -110,7 +110,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 350,
     stage: 11,
     totalStages: 16,
-    reward: { diamonds: 280 },
+    reward: { diamonds: 60 },
   },
   {
     id: 'discoverer_9',
@@ -120,7 +120,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500,
     stage: 12,
     totalStages: 16,
-    reward: { diamonds: 400 },
+    reward: { diamonds: 75 },
   },
   {
     id: 'discoverer_10',
@@ -130,7 +130,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 750,
     stage: 13,
     totalStages: 16,
-    reward: { diamonds: 600 },
+    reward: { diamonds: 100 },
   },
   {
     id: 'discoverer_11',
@@ -140,7 +140,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1000,
     stage: 14,
     totalStages: 16,
-    reward: { diamonds: 850 },
+    reward: { diamonds: 130 },
   },
   {
     id: 'discoverer_12',
@@ -150,7 +150,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1500,
     stage: 15,
     totalStages: 16,
-    reward: { diamonds: 1200 },
+    reward: { diamonds: 155 },
   },
   {
     id: 'discoverer_13',
@@ -160,7 +160,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 2000,
     stage: 16,
     totalStages: 16,
-    reward: { diamonds: 1800 },
+    reward: { diamonds: 205 },
   },
 
   // Коллекционер цветов (генераторы: 8 основных + редкие после 8-го)
@@ -172,7 +172,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 2,
     stage: 1,
     totalStages: 8,
-    reward: { diamonds: 15 },
+    reward: { diamonds: 7 },
   },
   {
     id: 'collector_2',
@@ -182,7 +182,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 3,
     stage: 2,
     totalStages: 8,
-    reward: { diamonds: 24, themeId: 'mint_cream', label: 'Тема «Мятный крем»' },
+    reward: { diamonds: 10, themeId: 'mint_cream', label: 'Тема «Мятный крем»' },
   },
   {
     id: 'collector_2b',
@@ -192,7 +192,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 4,
     stage: 3,
     totalStages: 8,
-    reward: { diamonds: 32 },
+    reward: { diamonds: 11 },
   },
   {
     id: 'collector_3',
@@ -202,7 +202,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5,
     stage: 4,
     totalStages: 8,
-    reward: { diamonds: 42, themeId: 'lavender_sunset', label: 'Тема «Лавандовый закат»' },
+    reward: { diamonds: 15, themeId: 'lavender_sunset', label: 'Тема «Лавандовый закат»' },
   },
   {
     id: 'collector_3b',
@@ -212,7 +212,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 6,
     stage: 5,
     totalStages: 8,
-    reward: { diamonds: 55 },
+    reward: { diamonds: 19 },
   },
   {
     id: 'collector_3c',
@@ -222,7 +222,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 7,
     stage: 6,
     totalStages: 8,
-    reward: { diamonds: 68 },
+    reward: { diamonds: 17 },
   },
   {
     id: 'collector_4',
@@ -232,7 +232,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 8,
     stage: 7,
     totalStages: 8,
-    reward: { diamonds: 85, themeId: 'night_velvet', label: 'Тема «Ночной бархат»' },
+    reward: { diamonds: 20, themeId: 'night_velvet', label: 'Тема «Ночной бархат»' },
   },
   {
     id: 'collector_5',
@@ -242,7 +242,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 9,
     stage: 8,
     totalStages: 8,
-    reward: { diamonds: 130 },
+    reward: { diamonds: 35 },
   },
 
   // Архитектор (расширение поля)
@@ -254,7 +254,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 9,
     stage: 1,
     totalStages: 7,
-    reward: { diamonds: 10 },
+    reward: { diamonds: 5 },
   },
   {
     id: 'architect_1',
@@ -264,7 +264,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 12,
     stage: 2,
     totalStages: 7,
-    reward: { diamonds: 14 },
+    reward: { diamonds: 6 },
   },
   {
     id: 'architect_1b',
@@ -274,7 +274,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 16,
     stage: 3,
     totalStages: 7,
-    reward: { diamonds: 20 },
+    reward: { diamonds: 9 },
   },
   {
     id: 'architect_2',
@@ -284,7 +284,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 20,
     stage: 4,
     totalStages: 7,
-    reward: { diamonds: 26, frameId: 'gold_filigree', label: 'Рамки «Золотая нить»' },
+    reward: { diamonds: 10, frameId: 'gold_filigree', label: 'Рамки «Золотая нить»' },
   },
   {
     id: 'architect_3',
@@ -294,7 +294,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 28,
     stage: 5,
     totalStages: 7,
-    reward: { diamonds: 45 },
+    reward: { diamonds: 16 },
   },
   {
     id: 'architect_4',
@@ -304,7 +304,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 35,
     stage: 6,
     totalStages: 7,
-    reward: { diamonds: 80 },
+    reward: { diamonds: 20 },
   },
   {
     id: 'architect_5',
@@ -314,7 +314,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 42,
     stage: 7,
     totalStages: 7,
-    reward: { diamonds: 120 },
+    reward: { diamonds: 30 },
   },
 
   // Первопроходец (покупка клеток за алмазы)
@@ -326,7 +326,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1,
     stage: 1,
     totalStages: 6,
-    reward: { diamonds: 6 },
+    reward: { diamonds: 3 },
   },
   {
     id: 'cell_buyer_2',
@@ -336,7 +336,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 3,
     stage: 2,
     totalStages: 6,
-    reward: { diamonds: 12 },
+    reward: { diamonds: 5 },
   },
   {
     id: 'cell_buyer_3',
@@ -346,7 +346,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 6,
     stage: 3,
     totalStages: 6,
-    reward: { diamonds: 20 },
+    reward: { diamonds: 9 },
   },
   {
     id: 'cell_buyer_4',
@@ -356,7 +356,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 9,
     stage: 4,
     totalStages: 6,
-    reward: { diamonds: 32 },
+    reward: { diamonds: 11 },
   },
   {
     id: 'cell_buyer_5',
@@ -366,7 +366,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 13,
     stage: 5,
     totalStages: 6,
-    reward: { diamonds: 50 },
+    reward: { diamonds: 18 },
   },
   {
     id: 'cell_buyer_6',
@@ -376,7 +376,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 18,
     stage: 6,
     totalStages: 6,
-    reward: { diamonds: 80 },
+    reward: { diamonds: 20 },
   },
 
   // Вершина эволюции (максимальный тир)
@@ -388,7 +388,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 4,
     stage: 1,
     totalStages: 19,
-    reward: { diamonds: 10 },
+    reward: { diamonds: 5 },
   },
   {
     id: 'high_tier_2',
@@ -398,7 +398,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 6,
     stage: 2,
     totalStages: 19,
-    reward: { diamonds: 18 },
+    reward: { diamonds: 8 },
   },
   {
     id: 'high_tier_3',
@@ -408,7 +408,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 8,
     stage: 3,
     totalStages: 19,
-    reward: { diamonds: 30 },
+    reward: { diamonds: 11 },
   },
   {
     id: 'high_tier_4',
@@ -418,7 +418,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 10,
     stage: 4,
     totalStages: 19,
-    reward: { diamonds: 45 },
+    reward: { diamonds: 16 },
   },
   {
     id: 'high_tier_5',
@@ -428,7 +428,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 12,
     stage: 5,
     totalStages: 19,
-    reward: { diamonds: 70 },
+    reward: { diamonds: 18 },
   },
   {
     id: 'high_tier_6',
@@ -438,7 +438,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 15,
     stage: 6,
     totalStages: 19,
-    reward: { diamonds: 110 },
+    reward: { diamonds: 30 },
   },
   {
     id: 'high_tier_7',
@@ -448,7 +448,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 18,
     stage: 7,
     totalStages: 19,
-    reward: { diamonds: 140 },
+    reward: { diamonds: 35 },
   },
   {
     id: 'high_tier_8',
@@ -458,7 +458,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 24,
     stage: 8,
     totalStages: 19,
-    reward: { diamonds: 190, frameId: 'rose_gold', label: 'Рамки «Розовое золото»' },
+    reward: { diamonds: 50, frameId: 'rose_gold', label: 'Рамки «Розовое золото»' },
   },
   {
     id: 'high_tier_9',
@@ -468,7 +468,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 30,
     stage: 9,
     totalStages: 19,
-    reward: { diamonds: 260 },
+    reward: { diamonds: 55 },
   },
   {
     id: 'high_tier_10',
@@ -478,7 +478,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 36,
     stage: 10,
     totalStages: 19,
-    reward: { diamonds: 360 },
+    reward: { diamonds: 70 },
   },
   {
     id: 'high_tier_11',
@@ -488,7 +488,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 42,
     stage: 11,
     totalStages: 19,
-    reward: { diamonds: 420 },
+    reward: { diamonds: 75 },
   },
   {
     id: 'high_tier_12',
@@ -498,7 +498,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 48,
     stage: 12,
     totalStages: 19,
-    reward: { diamonds: 550 },
+    reward: { diamonds: 90 },
   },
   {
     id: 'high_tier_13',
@@ -508,7 +508,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 60,
     stage: 13,
     totalStages: 19,
-    reward: { diamonds: 750 },
+    reward: { diamonds: 115 },
   },
   {
     id: 'high_tier_14',
@@ -518,7 +518,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 72,
     stage: 14,
     totalStages: 19,
-    reward: { diamonds: 1000 },
+    reward: { diamonds: 140 },
   },
   {
     id: 'high_tier_15',
@@ -528,7 +528,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 84,
     stage: 15,
     totalStages: 19,
-    reward: { diamonds: 1300 },
+    reward: { diamonds: 165 },
   },
   {
     id: 'high_tier_16',
@@ -538,7 +538,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 96,
     stage: 16,
     totalStages: 19,
-    reward: { diamonds: 1650 },
+    reward: { diamonds: 195 },
   },
   {
     id: 'high_tier_17',
@@ -548,7 +548,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 108,
     stage: 17,
     totalStages: 19,
-    reward: { diamonds: 2100 },
+    reward: { diamonds: 230 },
   },
   {
     id: 'high_tier_18',
@@ -558,7 +558,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 120,
     stage: 18,
     totalStages: 19,
-    reward: { diamonds: 2700 },
+    reward: { diamonds: 265 },
   },
   {
     id: 'high_tier_19',
@@ -568,7 +568,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 144,
     stage: 19,
     totalStages: 19,
-    reward: { diamonds: 3600 },
+    reward: { diamonds: 290 },
   },
 
   // Мастерская (улучшения генераторов)
@@ -580,7 +580,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1,
     stage: 1,
     totalStages: 10,
-    reward: { diamonds: 8 },
+    reward: { diamonds: 4 },
   },
   {
     id: 'upgrades_2',
@@ -590,7 +590,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 3,
     stage: 2,
     totalStages: 10,
-    reward: { diamonds: 15 },
+    reward: { diamonds: 7 },
   },
   {
     id: 'upgrades_3',
@@ -600,7 +600,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 6,
     stage: 3,
     totalStages: 10,
-    reward: { diamonds: 24 },
+    reward: { diamonds: 10 },
   },
   {
     id: 'upgrades_4',
@@ -610,7 +610,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 10,
     stage: 4,
     totalStages: 10,
-    reward: { diamonds: 36 },
+    reward: { diamonds: 13 },
   },
   {
     id: 'upgrades_5',
@@ -620,7 +620,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 16,
     stage: 5,
     totalStages: 10,
-    reward: { diamonds: 55 },
+    reward: { diamonds: 19 },
   },
   {
     id: 'upgrades_6',
@@ -630,7 +630,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 24,
     stage: 6,
     totalStages: 10,
-    reward: { diamonds: 85 },
+    reward: { diamonds: 20 },
   },
   {
     id: 'upgrades_7',
@@ -640,7 +640,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 36,
     stage: 7,
     totalStages: 10,
-    reward: { diamonds: 130 },
+    reward: { diamonds: 35 },
   },
   {
     id: 'upgrades_8',
@@ -650,7 +650,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 50,
     stage: 8,
     totalStages: 10,
-    reward: { diamonds: 200 },
+    reward: { diamonds: 50 },
   },
   {
     id: 'upgrades_9',
@@ -660,7 +660,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 65,
     stage: 9,
     totalStages: 10,
-    reward: { diamonds: 280 },
+    reward: { diamonds: 60 },
   },
   {
     id: 'upgrades_10',
@@ -670,7 +670,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 80,
     stage: 10,
     totalStages: 10,
-    reward: { diamonds: 400 },
+    reward: { diamonds: 75 },
   },
 
   // Чистая игра (без удалений)
@@ -682,7 +682,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 200,
     stage: 1,
     totalStages: 26,
-    reward: { diamonds: 8 },
+    reward: { diamonds: 4 },
   },
   {
     id: 'pure_play_1',
@@ -692,7 +692,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500,
     stage: 2,
     totalStages: 26,
-    reward: { diamonds: 14 },
+    reward: { diamonds: 6 },
   },
   {
     id: 'pure_play_2',
@@ -702,7 +702,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 2500,
     stage: 3,
     totalStages: 26,
-    reward: { diamonds: 28, sparkleId: 'pearls', label: 'Искры «Перламутр»' },
+    reward: { diamonds: 10, sparkleId: 'pearls', label: 'Искры «Перламутр»' },
   },
   {
     id: 'pure_play_3',
@@ -712,7 +712,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 10000,
     stage: 4,
     totalStages: 26,
-    reward: { diamonds: 48 },
+    reward: { diamonds: 17 },
   },
   {
     id: 'pure_play_4',
@@ -722,7 +722,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 50000,
     stage: 5,
     totalStages: 26,
-    reward: { diamonds: 85 },
+    reward: { diamonds: 20 },
   },
   {
     id: 'pure_play_5',
@@ -732,7 +732,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 150000,
     stage: 6,
     totalStages: 26,
-    reward: { diamonds: 120 },
+    reward: { diamonds: 30 },
   },
   {
     id: 'pure_play_6',
@@ -742,7 +742,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500000,
     stage: 7,
     totalStages: 26,
-    reward: { diamonds: 180 },
+    reward: { diamonds: 45 },
   },
   {
     id: 'pure_play_7',
@@ -752,7 +752,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1000000,
     stage: 8,
     totalStages: 26,
-    reward: { diamonds: 250 },
+    reward: { diamonds: 55 },
   },
   {
     id: 'pure_play_8',
@@ -762,7 +762,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 2500000,
     stage: 9,
     totalStages: 26,
-    reward: { diamonds: 350 },
+    reward: { diamonds: 70 },
   },
   {
     id: 'pure_play_9',
@@ -772,7 +772,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5000000,
     stage: 10,
     totalStages: 26,
-    reward: { diamonds: 500 },
+    reward: { diamonds: 85 },
   },
   {
     id: 'pure_play_10',
@@ -782,7 +782,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 15000000,
     stage: 11,
     totalStages: 26,
-    reward: { diamonds: 650 },
+    reward: { diamonds: 105 },
   },
   {
     id: 'pure_play_11',
@@ -792,7 +792,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 50000000,
     stage: 12,
     totalStages: 26,
-    reward: { diamonds: 900 },
+    reward: { diamonds: 135 },
   },
   {
     id: 'pure_play_12',
@@ -802,7 +802,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 150000000,
     stage: 13,
     totalStages: 26,
-    reward: { diamonds: 1200 },
+    reward: { diamonds: 155 },
   },
   {
     id: 'pure_play_13',
@@ -812,7 +812,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500000000,
     stage: 14,
     totalStages: 26,
-    reward: { diamonds: 1800 },
+    reward: { diamonds: 205 },
   },
   {
     id: 'pure_play_14',
@@ -822,7 +822,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1500000000,
     stage: 15,
     totalStages: 26,
-    reward: { diamonds: 2200 },
+    reward: { diamonds: 235 },
   },
   {
     id: 'pure_play_15',
@@ -832,7 +832,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5000000000,
     stage: 16,
     totalStages: 26,
-    reward: { diamonds: 2600 },
+    reward: { diamonds: 265 },
   },
   {
     id: 'pure_play_16',
@@ -842,7 +842,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 15000000000,
     stage: 17,
     totalStages: 26,
-    reward: { diamonds: 3000 },
+    reward: { diamonds: 275 },
   },
   {
     id: 'pure_play_17',
@@ -852,7 +852,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 50000000000,
     stage: 18,
     totalStages: 26,
-    reward: { diamonds: 3500 },
+    reward: { diamonds: 285 },
   },
   {
     id: 'pure_play_18',
@@ -862,7 +862,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 150000000000,
     stage: 19,
     totalStages: 26,
-    reward: { diamonds: 4000 },
+    reward: { diamonds: 300 },
   },
   {
     id: 'pure_play_19',
@@ -872,7 +872,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500000000000,
     stage: 20,
     totalStages: 26,
-    reward: { diamonds: 4800 },
+    reward: { diamonds: 320 },
   },
   {
     id: 'pure_play_20',
@@ -882,7 +882,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1500000000000,
     stage: 21,
     totalStages: 26,
-    reward: { diamonds: 5600 },
+    reward: { diamonds: 340 },
   },
   {
     id: 'pure_play_21',
@@ -892,7 +892,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5000000000000,
     stage: 22,
     totalStages: 26,
-    reward: { diamonds: 6500 },
+    reward: { diamonds: 360 },
   },
   {
     id: 'pure_play_22',
@@ -902,7 +902,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 15000000000000,
     stage: 23,
     totalStages: 26,
-    reward: { diamonds: 7500 },
+    reward: { diamonds: 385 },
   },
   {
     id: 'pure_play_23',
@@ -912,7 +912,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 50000000000000,
     stage: 24,
     totalStages: 26,
-    reward: { diamonds: 8800 },
+    reward: { diamonds: 420 },
   },
   {
     id: 'pure_play_24',
@@ -922,7 +922,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 150000000000000,
     stage: 25,
     totalStages: 26,
-    reward: { diamonds: 10000 },
+    reward: { diamonds: 450 },
   },
   {
     id: 'pure_play_25',
@@ -932,7 +932,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500000000000000,
     stage: 26,
     totalStages: 26,
-    reward: { diamonds: 12500 },
+    reward: { diamonds: 510 },
   },
 
   // Мастер слияний
@@ -944,7 +944,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 20,
     stage: 1,
     totalStages: 17,
-    reward: { diamonds: 8 },
+    reward: { diamonds: 4 },
   },
   {
     id: 'merge_master_1',
@@ -954,7 +954,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 50,
     stage: 2,
     totalStages: 17,
-    reward: { diamonds: 14 },
+    reward: { diamonds: 6 },
   },
   {
     id: 'merge_master_1b',
@@ -964,7 +964,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 120,
     stage: 3,
     totalStages: 17,
-    reward: { diamonds: 20 },
+    reward: { diamonds: 9 },
   },
   {
     id: 'merge_master_2',
@@ -974,7 +974,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 250,
     stage: 4,
     totalStages: 17,
-    reward: { diamonds: 28 },
+    reward: { diamonds: 10 },
   },
   {
     id: 'merge_master_3',
@@ -984,7 +984,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1000,
     stage: 5,
     totalStages: 17,
-    reward: { diamonds: 50 },
+    reward: { diamonds: 18 },
   },
   {
     id: 'merge_master_3b',
@@ -994,7 +994,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 2500,
     stage: 6,
     totalStages: 17,
-    reward: { diamonds: 75 },
+    reward: { diamonds: 19 },
   },
   {
     id: 'merge_master_4',
@@ -1004,7 +1004,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5000,
     stage: 7,
     totalStages: 17,
-    reward: { diamonds: 110 },
+    reward: { diamonds: 30 },
   },
   {
     id: 'merge_master_5',
@@ -1014,7 +1014,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 10000,
     stage: 8,
     totalStages: 17,
-    reward: { diamonds: 160 },
+    reward: { diamonds: 40 },
   },
   {
     id: 'merge_master_6',
@@ -1024,7 +1024,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 25000,
     stage: 9,
     totalStages: 17,
-    reward: { diamonds: 240 },
+    reward: { diamonds: 55 },
   },
   {
     id: 'merge_master_7',
@@ -1034,7 +1034,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 50000,
     stage: 10,
     totalStages: 17,
-    reward: { diamonds: 360 },
+    reward: { diamonds: 70 },
   },
   {
     id: 'merge_master_8',
@@ -1044,7 +1044,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 100000,
     stage: 11,
     totalStages: 17,
-    reward: { diamonds: 500 },
+    reward: { diamonds: 85 },
   },
   {
     id: 'merge_master_9',
@@ -1054,7 +1054,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 250000,
     stage: 12,
     totalStages: 17,
-    reward: { diamonds: 750 },
+    reward: { diamonds: 115 },
   },
   {
     id: 'merge_master_10',
@@ -1064,7 +1064,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500000,
     stage: 13,
     totalStages: 17,
-    reward: { diamonds: 1200 },
+    reward: { diamonds: 155 },
   },
   {
     id: 'merge_master_11',
@@ -1074,7 +1074,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1000000,
     stage: 14,
     totalStages: 17,
-    reward: { diamonds: 1700 },
+    reward: { diamonds: 195 },
   },
   {
     id: 'merge_master_12',
@@ -1084,7 +1084,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 2500000,
     stage: 15,
     totalStages: 17,
-    reward: { diamonds: 2400 },
+    reward: { diamonds: 255 },
   },
   {
     id: 'merge_master_13',
@@ -1094,7 +1094,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5000000,
     stage: 16,
     totalStages: 17,
-    reward: { diamonds: 3400 },
+    reward: { diamonds: 285 },
   },
   {
     id: 'merge_master_14',
@@ -1104,7 +1104,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 10000000,
     stage: 17,
     totalStages: 17,
-    reward: { diamonds: 5000 },
+    reward: { diamonds: 325 },
   },
 
   // Ритм и гармония
@@ -1116,7 +1116,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 3,
     stage: 1,
     totalStages: 19,
-    reward: { diamonds: 8 },
+    reward: { diamonds: 4 },
   },
   {
     id: 'rhythm_1',
@@ -1126,7 +1126,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5,
     stage: 2,
     totalStages: 19,
-    reward: { diamonds: 15 },
+    reward: { diamonds: 7 },
   },
   {
     id: 'rhythm_1b',
@@ -1136,7 +1136,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 8,
     stage: 3,
     totalStages: 19,
-    reward: { diamonds: 24 },
+    reward: { diamonds: 10 },
   },
   {
     id: 'rhythm_2',
@@ -1146,7 +1146,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 10,
     stage: 4,
     totalStages: 19,
-    reward: { diamonds: 34 },
+    reward: { diamonds: 12 },
   },
   {
     id: 'rhythm_3',
@@ -1156,7 +1156,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 15,
     stage: 5,
     totalStages: 19,
-    reward: { diamonds: 55 },
+    reward: { diamonds: 19 },
   },
   {
     id: 'rhythm_4',
@@ -1166,7 +1166,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 25,
     stage: 6,
     totalStages: 19,
-    reward: { diamonds: 90 },
+    reward: { diamonds: 25 },
   },
   {
     id: 'rhythm_5',
@@ -1176,7 +1176,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 40,
     stage: 7,
     totalStages: 19,
-    reward: { diamonds: 130, sparkleId: 'fireflies', label: 'Искры «Светлячки»' },
+    reward: { diamonds: 35, sparkleId: 'fireflies', label: 'Искры «Светлячки»' },
   },
   {
     id: 'rhythm_6',
@@ -1186,7 +1186,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 60,
     stage: 8,
     totalStages: 19,
-    reward: { diamonds: 180 },
+    reward: { diamonds: 45 },
   },
   {
     id: 'rhythm_7',
@@ -1196,7 +1196,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 100,
     stage: 9,
     totalStages: 19,
-    reward: { diamonds: 260 },
+    reward: { diamonds: 55 },
   },
   {
     id: 'rhythm_8',
@@ -1206,7 +1206,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 150,
     stage: 10,
     totalStages: 19,
-    reward: { diamonds: 380 },
+    reward: { diamonds: 70 },
   },
   {
     id: 'rhythm_9',
@@ -1216,7 +1216,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 200,
     stage: 11,
     totalStages: 19,
-    reward: { diamonds: 480 },
+    reward: { diamonds: 85 },
   },
   {
     id: 'rhythm_10',
@@ -1226,7 +1226,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 300,
     stage: 12,
     totalStages: 19,
-    reward: { diamonds: 650 },
+    reward: { diamonds: 105 },
   },
   {
     id: 'rhythm_11',
@@ -1236,7 +1236,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500,
     stage: 13,
     totalStages: 19,
-    reward: { diamonds: 900 },
+    reward: { diamonds: 135 },
   },
   {
     id: 'rhythm_12',
@@ -1246,7 +1246,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1000,
     stage: 14,
     totalStages: 19,
-    reward: { diamonds: 1500 },
+    reward: { diamonds: 180 },
   },
   {
     id: 'rhythm_13',
@@ -1256,7 +1256,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1500,
     stage: 15,
     totalStages: 19,
-    reward: { diamonds: 1900 },
+    reward: { diamonds: 215 },
   },
   {
     id: 'rhythm_14',
@@ -1266,7 +1266,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 2500,
     stage: 16,
     totalStages: 19,
-    reward: { diamonds: 2500 },
+    reward: { diamonds: 260 },
   },
   {
     id: 'rhythm_15',
@@ -1276,7 +1276,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 4000,
     stage: 17,
     totalStages: 19,
-    reward: { diamonds: 3200 },
+    reward: { diamonds: 280 },
   },
   {
     id: 'rhythm_16',
@@ -1286,7 +1286,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 6000,
     stage: 18,
     totalStages: 19,
-    reward: { diamonds: 4200 },
+    reward: { diamonds: 305 },
   },
   {
     id: 'rhythm_17',
@@ -1296,7 +1296,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 10000,
     stage: 19,
     totalStages: 19,
-    reward: { diamonds: 6000 },
+    reward: { diamonds: 350 },
   },
 
   // Стилист (косметика: темы, рамки, искры)
@@ -1308,7 +1308,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5,
     stage: 1,
     totalStages: 5,
-    reward: { diamonds: 20 },
+    reward: { diamonds: 9 },
   },
   {
     id: 'stylist_2',
@@ -1318,7 +1318,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 8,
     stage: 2,
     totalStages: 5,
-    reward: { diamonds: 35 },
+    reward: { diamonds: 12 },
   },
   {
     id: 'stylist_3',
@@ -1328,7 +1328,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 12,
     stage: 3,
     totalStages: 5,
-    reward: { diamonds: 60 },
+    reward: { diamonds: 20 },
   },
   {
     id: 'stylist_4',
@@ -1338,7 +1338,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 16,
     stage: 4,
     totalStages: 5,
-    reward: { diamonds: 95 },
+    reward: { diamonds: 25 },
   },
   {
     id: 'stylist_5',
@@ -1348,7 +1348,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 20,
     stage: 5,
     totalStages: 5,
-    reward: { diamonds: 180 },
+    reward: { diamonds: 45 },
   },
 
   // Алмазный меценат (покупки в Алмазной лавке)
@@ -1360,7 +1360,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1,
     stage: 1,
     totalStages: 13,
-    reward: { diamonds: 12 },
+    reward: { diamonds: 5 },
   },
   {
     id: 'diamond_patron_2',
@@ -1370,7 +1370,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 3,
     stage: 2,
     totalStages: 13,
-    reward: { diamonds: 25 },
+    reward: { diamonds: 10 },
   },
   {
     id: 'diamond_patron_3',
@@ -1380,7 +1380,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 7,
     stage: 3,
     totalStages: 13,
-    reward: { diamonds: 45 },
+    reward: { diamonds: 16 },
   },
   {
     id: 'diamond_patron_4',
@@ -1390,7 +1390,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 12,
     stage: 4,
     totalStages: 13,
-    reward: { diamonds: 75 },
+    reward: { diamonds: 19 },
   },
   {
     id: 'diamond_patron_5',
@@ -1400,7 +1400,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 20,
     stage: 5,
     totalStages: 13,
-    reward: { diamonds: 120 },
+    reward: { diamonds: 30 },
   },
   {
     id: 'diamond_patron_6',
@@ -1410,7 +1410,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 35,
     stage: 6,
     totalStages: 13,
-    reward: { diamonds: 200 },
+    reward: { diamonds: 50 },
   },
   {
     id: 'diamond_patron_7',
@@ -1420,7 +1420,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 55,
     stage: 7,
     totalStages: 13,
-    reward: { diamonds: 260 },
+    reward: { diamonds: 55 },
   },
   {
     id: 'diamond_patron_8',
@@ -1430,7 +1430,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 80,
     stage: 8,
     totalStages: 13,
-    reward: { diamonds: 360 },
+    reward: { diamonds: 70 },
   },
   {
     id: 'diamond_patron_9',
@@ -1440,7 +1440,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 120,
     stage: 9,
     totalStages: 13,
-    reward: { diamonds: 500 },
+    reward: { diamonds: 85 },
   },
   {
     id: 'diamond_patron_10',
@@ -1450,7 +1450,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 200,
     stage: 10,
     totalStages: 13,
-    reward: { diamonds: 800 },
+    reward: { diamonds: 120 },
   },
   {
     id: 'diamond_patron_11',
@@ -1460,7 +1460,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 350,
     stage: 11,
     totalStages: 13,
-    reward: { diamonds: 1100 },
+    reward: { diamonds: 150 },
   },
   {
     id: 'diamond_patron_12',
@@ -1470,7 +1470,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 500,
     stage: 12,
     totalStages: 13,
-    reward: { diamonds: 1500 },
+    reward: { diamonds: 180 },
   },
   {
     id: 'diamond_patron_13',
@@ -1480,7 +1480,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1000,
     stage: 13,
     totalStages: 13,
-    reward: { diamonds: 2400 },
+    reward: { diamonds: 255 },
   },
 
   // Владыка Престижа (ветки, достигшие ранга Престиж, тир 13+)
@@ -1492,7 +1492,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 1,
     stage: 1,
     totalStages: 4,
-    reward: { diamonds: 120 },
+    reward: { diamonds: 30 },
   },
   {
     id: 'prestige_master_2',
@@ -1502,7 +1502,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 3,
     stage: 2,
     totalStages: 4,
-    reward: { diamonds: 260 },
+    reward: { diamonds: 55 },
   },
   {
     id: 'prestige_master_3',
@@ -1512,7 +1512,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 5,
     stage: 3,
     totalStages: 4,
-    reward: { diamonds: 450 },
+    reward: { diamonds: 80 },
   },
   {
     id: 'prestige_master_4',
@@ -1522,7 +1522,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     target: 8,
     stage: 4,
     totalStages: 4,
-    reward: { diamonds: 850 },
+    reward: { diamonds: 130 },
   },
 ];
 

@@ -7,14 +7,17 @@ import {
   getCoinChestReward,
   getDiamondBlessUpgradeCost,
   getDiamondHighSpawnCost,
+  getTimedBoosterConfig,
 } from '../config/balance';
 import { getBranchByIndex } from '../config/branches';
 import type {
+  ActiveBoosters,
   CellKey,
   DiscoveryEvent,
   EngineResult,
   GameState,
   ItemInstance,
+  TimedBoosterId,
 } from '../types/game';
 import { allocateItemId, registerDiscovery } from './merge';
 
@@ -279,6 +282,77 @@ export function buyDiamondBlessUpgrade(
       previousTier: chosen.tier,
       item: upgradedItem,
       discovery,
+    },
+  };
+}
+
+export function getBoosterRemainingMs(
+  state: GameState,
+  boosterId: TimedBoosterId,
+  now: number = Date.now(),
+): number {
+  const expiresAt = state.activeBoosters?.[boosterId] ?? 0;
+  return Math.max(0, expiresAt - now);
+}
+
+export function isBoosterActive(
+  state: GameState,
+  boosterId: TimedBoosterId,
+  now: number = Date.now(),
+): boolean {
+  return getBoosterRemainingMs(state, boosterId, now) > 0;
+}
+
+export interface TimedBoosterPurchaseEvent {
+  boosterId: TimedBoosterId;
+  cost: number;
+  expiresAt: number;
+}
+
+export function buyTimedBooster(
+  state: GameState,
+  boosterId: TimedBoosterId,
+  now: number = Date.now(),
+): EngineResult<TimedBoosterPurchaseEvent> {
+  if (isBoosterActive(state, boosterId, now)) {
+    return { ok: false, reason: 'BOOSTER_ALREADY_ACTIVE', state };
+  }
+
+  const config = getTimedBoosterConfig(boosterId);
+  if (state.diamonds < config.diamondCost) {
+    return { ok: false, reason: 'NOT_ENOUGH_DIAMONDS', state };
+  }
+
+  // Prune any expired boosters and activate the chosen one (no stacking)
+  const nextBoosters: ActiveBoosters = {};
+  if (state.activeBoosters) {
+    for (const [k, exp] of Object.entries(state.activeBoosters) as [
+      TimedBoosterId,
+      number,
+    ][]) {
+      if (typeof exp === 'number' && exp > now) {
+        nextBoosters[k] = exp;
+      }
+    }
+  }
+  const expiresAt = now + config.durationMs;
+  nextBoosters[boosterId] = expiresAt;
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      diamonds: state.diamonds - config.diamondCost,
+      activeBoosters: nextBoosters,
+      stats: {
+        ...state.stats,
+        diamondShopPurchases: state.stats.diamondShopPurchases + 1,
+      },
+    },
+    event: {
+      boosterId,
+      cost: config.diamondCost,
+      expiresAt,
     },
   };
 }

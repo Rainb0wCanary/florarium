@@ -6,10 +6,12 @@ import {
   DIAMOND_HIGH_SPAWN_MAX_TIER,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
+  TIMED_BOOSTER_DURATION_MS,
   getCoinChestReward,
   getDiamondBlessUpgradeCost,
   getDiamondExchangeCost,
   getDiscoveryDiamonds,
+  getMergeCoins,
 } from '../../config/balance';
 import { getItemDisplayName, getRankInfo } from '../../config/branches';
 import { FRAME_STYLES, SPARKLE_STYLES, THEMES } from '../../config/themes';
@@ -23,7 +25,10 @@ import {
   buyDiamondCoinChest,
   buyDiamondHighSpawn,
   buyDiamondUpgrade,
+  buyTimedBooster,
+  isBoosterActive,
 } from '../diamondShop';
+import { applyMergeOutcome } from '../merge';
 import {
   moveBoardItemToPocket,
   movePocketItemToBoard,
@@ -76,7 +81,8 @@ describe('achievements, pockets, and save serialization', () => {
 
     const claimed = claimAchievementReward(next, 'collector_2');
     expect(claimed.ok).toBe(true);
-    expect(claimed.state.diamonds).toBe(next.diamonds + 24);
+    const collector2Reward = ACHIEVEMENTS.find((a) => a.id === 'collector_2')!.reward.diamonds;
+    expect(claimed.state.diamonds).toBe(next.diamonds + collector2Reward);
     expect(claimed.state.cosmetics.unlockedThemes).toContain('mint_cream');
 
     const doubleClaim = claimAchievementReward(claimed.state, 'collector_2');
@@ -362,6 +368,52 @@ describe('achievements, pockets, and save serialization', () => {
     // 4. Diamond exchange cost escalates with each exchange
     expect(getDiamondExchangeCost(8, 18, 10)).toBeGreaterThan(
       getDiamondExchangeCost(8, 18, 0),
+    );
+  });
+
+  it('supports 5-minute timed boosters: all 3 simultaneously, no stacking, applies effects, and clamps spoofed expiry', () => {
+    const t0 = 1_000_000;
+    let state = { ...createInitialState(), diamonds: 200 };
+
+    // Activate all 3 different boosters simultaneously
+    const b1 = buyTimedBooster(state, 'coins_2x', t0);
+    expect(b1.ok).toBe(true);
+    expect(isBoosterActive(b1.state, 'coins_2x', t0 + 1000)).toBe(true);
+
+    // Cannot re-buy or stack the same booster while active
+    const b1Again = buyTimedBooster(b1.state, 'coins_2x', t0 + 1000);
+    expect(b1Again.ok).toBe(false);
+    expect(b1Again.reason).toBe('BOOSTER_ALREADY_ACTIVE');
+
+    const b2 = buyTimedBooster(b1.state, 'diamonds_boost', t0 + 1000);
+    expect(b2.ok).toBe(true);
+    const b3 = buyTimedBooster(b2.state, 'crit_boost', t0 + 2000);
+    expect(b3.ok).toBe(true);
+    state = b3.state;
+
+    expect(isBoosterActive(state, 'coins_2x', t0 + 5000)).toBe(true);
+    expect(isBoosterActive(state, 'diamonds_boost', t0 + 5000)).toBe(true);
+    expect(isBoosterActive(state, 'crit_boost', t0 + 5000)).toBe(true);
+
+    // coins_2x doubles merge coins and diamonds_boost grants +1 diamond on tier >= 3 when rng < 0.25
+    const mergeRes = applyMergeOutcome(state, 'sakura', 3, '0,3', t0 + 5000, () => 0.1);
+    expect(mergeRes.coinsEarned).toBe(getMergeCoins(3, 1, 0, true));
+    expect(mergeRes.coinsEarned).toBe(getMergeCoins(3, 1, 0, false) * 2);
+    expect(mergeRes.bonusDiamonds).toBe(1);
+
+    // After 5 minutes, booster expires and can be activated again
+    expect(isBoosterActive(state, 'coins_2x', t0 + TIMED_BOOSTER_DURATION_MS + 1)).toBe(false);
+    const b1AfterExpiry = buyTimedBooster(state, 'coins_2x', t0 + TIMED_BOOSTER_DURATION_MS + 1);
+    expect(b1AfterExpiry.ok).toBe(true);
+
+    // Spoofed far-future expiry in save is clamped to max 5 minutes from now
+    const migrated = migrateSaveData({
+      ...state,
+      activeBoosters: { coins_2x: Date.now() + 999_999_999 },
+    });
+    expect(migrated).not.toBeNull();
+    expect((migrated!.activeBoosters?.coins_2x ?? 0) - Date.now()).toBeLessThanOrEqual(
+      TIMED_BOOSTER_DURATION_MS + 1000,
     );
   });
 });

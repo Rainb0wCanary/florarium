@@ -1,8 +1,18 @@
 import React, { memo, useEffect, useState } from 'react';
-import { Coins, Flame, Gem, Settings, Trophy, Volume2, VolumeX } from 'lucide-react';
-import { getEffectiveComboWindowMs } from '../config/balance';
+import {
+  Coins,
+  Flame,
+  Gem,
+  Settings,
+  Sparkles,
+  Timer,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { TIMED_BOOSTERS, getEffectiveComboWindowMs } from '../config/balance';
 import { useGameStore } from '../store/gameStore';
-import { formatCompact, formatScore } from '../utils/format';
+import { formatCompact, formatCountdown, formatScore } from '../utils/format';
 
 export const TopHud: React.FC = memo(() => {
   const coins = useGameStore((s) => s.game.coins);
@@ -15,11 +25,35 @@ export const TopHud: React.FC = memo(() => {
   const maxCombo = useGameStore((s) => s.game.stats.maxCombo);
   const lastMergeAt = useGameStore((s) => s.game.lastMergeAt);
   const comboTimeLevel = useGameStore((s) => s.game.diamondUpgrades?.comboTimeLevel ?? 0);
+  const activeBoosters = useGameStore((s) => s.game.activeBoosters);
   const toggleSound = useGameStore((s) => s.toggleSound);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
+  const openDiamondShop = useGameStore((s) => s.openDiamondShop);
 
   const comboWindowMs = getEffectiveComboWindowMs(comboTimeLevel);
   const [comboVisible, setComboVisible] = useState(false);
+  const [boosterNow, setBoosterNow] = useState(() => Date.now());
+
+  const hasAnyActiveBooster = TIMED_BOOSTERS.some(
+    (b) => (activeBoosters?.[b.id] ?? 0) > boosterNow,
+  );
+
+  // Tick 1/sec ONLY while at least one timed booster is active (0 CPU when idle)
+  useEffect(() => {
+    const now = Date.now();
+    setBoosterNow(now);
+    const hasFuture = TIMED_BOOSTERS.some((b) => (activeBoosters?.[b.id] ?? 0) > now);
+    if (!hasFuture) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setBoosterNow(t);
+      const stillActive = TIMED_BOOSTERS.some((b) => (activeBoosters?.[b.id] ?? 0) > t);
+      if (!stillActive) {
+        window.clearInterval(id);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activeBoosters]);
 
   // Single timeout per merge — zero setInterval ticks during combos
   useEffect(() => {
@@ -198,6 +232,45 @@ export const TopHud: React.FC = memo(() => {
           />
         </div>
       </div>
+
+      {/* Row 3: Active timed boosters live countdown pills (renders only when active) */}
+      {hasAnyActiveBooster && (
+        <div className="flex items-center justify-center gap-1.5 mt-1.5 flex-wrap">
+          {TIMED_BOOSTERS.map((b) => {
+            const remaining = (activeBoosters?.[b.id] ?? 0) - boosterNow;
+            if (remaining <= 0) return null;
+            const accent =
+              b.id === 'coins_2x'
+                ? 'var(--accent-gold)'
+                : b.id === 'diamonds_boost'
+                  ? 'var(--accent-secondary)'
+                  : 'var(--accent-mint)';
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={openDiamondShop}
+                className="glass-panel press-scale flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold tabular-nums leading-none"
+                style={{ borderColor: accent }}
+                aria-label={`${b.title}: осталось ${formatCountdown(remaining)}`}
+              >
+                {b.id === 'coins_2x' ? (
+                  <Coins className="w-3 h-3 shrink-0" style={{ color: accent }} />
+                ) : b.id === 'diamonds_boost' ? (
+                  <Gem className="w-3 h-3 shrink-0" style={{ color: accent }} />
+                ) : (
+                  <Sparkles className="w-3 h-3 shrink-0" style={{ color: accent }} />
+                )}
+                <span style={{ color: 'var(--text-primary)' }}>{b.shortLabel}</span>
+                <span className="flex items-center gap-0.5" style={{ color: accent }}>
+                  <Timer className="w-2.5 h-2.5 shrink-0" />
+                  {formatCountdown(remaining)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </header>
   );
 });

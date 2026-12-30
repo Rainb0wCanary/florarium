@@ -80,6 +80,10 @@ export type SparkleStyleId =
   | 'sakura_storm'
   | 'aurora_prism';
 
+export type TimedBoosterId = 'coins_2x' | 'diamonds_boost' | 'crit_boost';
+
+export type ActiveBoosters = Partial<Record<TimedBoosterId, number>>;
+
 export interface DiamondUpgrades {
   coinBoostLevel: number;
   comboTimeLevel: number;
@@ -125,6 +129,7 @@ export interface GameState {
   claimedAchievements: Record<string, boolean>;
   stats: GameStats;
   diamondUpgrades: DiamondUpgrades;
+  activeBoosters?: ActiveBoosters;
   cosmetics: CosmeticState;
   soundEnabled: boolean;
   highlightPairsEnabled: boolean;
