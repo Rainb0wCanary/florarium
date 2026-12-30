@@ -145,42 +145,58 @@ describe('generator engine', () => {
     expect(upgraded.state.generators[0].minTierLevel).toBe(1);
   });
 
-  it('stores and deploys generators preserving upgrades, achievements, and save compatibility', () => {
+  it('stores high-tier branch items with generator, clears low-tier (<= minTier + 1), and restores on deploy', () => {
+    // Mint has minTierLevel=1 -> minTier=2 -> low-tier threshold is 2 + 1 = 3
     let state = {
       ...createInitialState(),
+      currentRecordScore: 5000,
       generators: [
         { id: 'gen_sakura', branchId: 'sakura', cellKey: '0,3' as const, critLevel: 2, minTierLevel: 1 },
-        { id: 'gen_mint', branchId: 'mint', cellKey: '0,4' as const, critLevel: 1, minTierLevel: 0 },
+        { id: 'gen_mint', branchId: 'mint', cellKey: '0,4' as const, critLevel: 1, minTierLevel: 1 },
       ],
+      items: {
+        '0,5': { id: 'it_low1', branchId: 'mint', tier: 2 }, // <= 3 -> deleted
+        '1,3': { id: 'it_low2', branchId: 'mint', tier: 3 }, // <= 3 -> deleted
+        '1,4': { id: 'it_high', branchId: 'mint', tier: 7 }, // > 3 -> stored with generator
+        '1,5': { id: 'it_other', branchId: 'sakura', tier: 2 }, // other branch -> untouched
+      },
       unlockedBranchIndices: [0, 1],
       pendingGeneratorBranchId: null,
     };
 
-    // Store mint generator -> keeps upgrades and preserves 'upgrades' achievement total (4)
     const stored = storeGenerator(state, 'gen_mint');
     expect(stored.ok).toBe(true);
-    expect(stored.state.generators).toHaveLength(1);
-    expect(stored.state.storedGenerators).toHaveLength(1);
-    expect(stored.state.storedGenerators![0].critLevel).toBe(1);
-    expect(getAchievementCurrentValue(stored.state, 'upgrades')).toBe(4);
+    expect(stored.event?.deletedLowCount).toBe(2);
+    expect(stored.event?.storedHighCount).toBe(1);
+    expect(stored.state.currentRecordScore).toBe(5000); // record score untouched
+    expect(stored.state.items['0,5']).toBeUndefined();
+    expect(stored.state.items['1,3']).toBeUndefined();
+    expect(stored.state.items['1,4']).toBeUndefined();
+    expect(stored.state.items['1,5']?.id).toBe('it_other');
+    expect(stored.state.storedGenerators![0].storedItems).toHaveLength(1);
+    expect(stored.state.storedGenerators![0].storedItems![0].id).toBe('it_high');
+    expect(getAchievementCurrentValue(stored.state, 'upgrades')).toBe(5);
 
     // Cannot store the last remaining generator on the board
     const blocked = storeGenerator(stored.state, 'gen_sakura');
     expect(blocked.ok).toBe(false);
     expect(blocked.reason).toBe('LAST_GENERATOR_ON_BOARD');
 
-    // Survives save migration cleanly
+    // Survives save migration cleanly with storedItems preserved
     const migrated = migrateSaveData(stored.state);
     expect(migrated).not.toBeNull();
     expect(migrated!.storedGenerators).toHaveLength(1);
-    expect(migrated!.storedGenerators![0].branchId).toBe('mint');
+    expect(migrated!.storedGenerators![0].storedItems).toHaveLength(1);
+    expect(migrated!.storedGenerators![0].storedItems![0].tier).toBe(7);
 
-    // Deploy back onto board with upgrades intact
+    // Deploy back onto board restores generator AND high-tier item
     const deployed = deployStoredGenerator(migrated!, 'gen_mint');
     expect(deployed.ok).toBe(true);
+    expect(deployed.event?.restoredItemsCount).toBe(1);
     expect(deployed.state.generators).toHaveLength(2);
     expect(deployed.state.storedGenerators).toHaveLength(0);
-    expect(deployed.state.generators.find((g) => g.id === 'gen_mint')?.critLevel).toBe(1);
+    const restoredHigh = Object.values(deployed.state.items).find((i) => i.id === 'it_high');
+    expect(restoredHigh?.tier).toBe(7);
   });
 
   it('applies gentle branch yield multiplier and unique branch traits', () => {

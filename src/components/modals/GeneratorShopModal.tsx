@@ -692,6 +692,18 @@ export const GeneratorShopModal: React.FC = () => {
                           +{yieldBonusPct}% доход
                         </span>
                       )}
+                      {storedGen && (storedGen.storedItems?.length ?? 0) > 0 && (
+                        <span
+                          className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full border"
+                          style={{
+                            background: 'var(--card-inner-bg)',
+                            borderColor: 'var(--tray-border)',
+                            color: 'var(--accent-gold)',
+                          }}
+                        >
+                          +{storedGen.storedItems!.length} редк.
+                        </span>
+                      )}
                     </div>
                     <p
                       className="text-[11.5px] font-bold mt-0.5 leading-snug"

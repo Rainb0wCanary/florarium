@@ -236,10 +236,14 @@ export interface StoreGeneratorEvent {
   generatorId: string;
   branchId: string;
   fromKey: CellKey;
+  storedHighCount: number;
+  deletedLowCount: number;
 }
 
 /**
  * Moves a placed generator off the board into the generator shelf (preserving all upgrades).
+ * High-tier items of this branch (tier > minTier + 1) are shelved alongside the generator;
+ * low-tier items (tier <= minTier + 1) are cleared from the board without resetting record score.
  * Always keeps at least 1 generator on the board.
  */
 export function storeGenerator(
@@ -252,11 +256,35 @@ export function storeGenerator(
     return { ok: false, reason: 'LAST_GENERATOR_ON_BOARD', state };
   }
 
+  const lowTierMax = getMinTierForLevel(gen.minTierLevel) + 1;
+  const nextItems: Record<CellKey, ItemInstance> = {};
+  const storedItems: ItemInstance[] = [];
+  let deletedLowCount = 0;
+
+  for (const [cellKey, item] of Object.entries(state.items) as [
+    CellKey,
+    ItemInstance,
+  ][]) {
+    if (item.branchId !== gen.branchId) {
+      nextItems[cellKey] = item;
+      continue;
+    }
+    if (item.tier <= lowTierMax) {
+      deletedLowCount += 1;
+    } else {
+      storedItems.push(item);
+    }
+  }
+
+  // Keep highest-tier items first so they restore closest to the generator
+  storedItems.sort((a, b) => b.tier - a.tier);
+
   const stored: StoredGenerator = {
     id: gen.id,
     branchId: gen.branchId,
     critLevel: gen.critLevel,
     minTierLevel: gen.minTierLevel,
+    ...(storedItems.length > 0 ? { storedItems } : {}),
   };
   const existingStored = (state.storedGenerators ?? []).filter(
     (s) => s.id !== gen.id && s.branchId !== gen.branchId,
@@ -266,6 +294,7 @@ export function storeGenerator(
     ok: true,
     state: {
       ...state,
+      items: nextItems,
       generators: state.generators.filter((g) => g.id !== generatorId),
       storedGenerators: [...existingStored, stored],
     },
@@ -273,16 +302,20 @@ export function storeGenerator(
       generatorId: gen.id,
       branchId: gen.branchId,
       fromKey: gen.cellKey,
+      storedHighCount: storedItems.length,
+      deletedLowCount,
     },
   };
 }
 
 export interface DeployStoredGeneratorEvent {
   generator: GeneratorInstance;
+  restoredItemsCount: number;
 }
 
 /**
- * Places a shelved generator back onto an empty unlocked board cell (preserving all upgrades).
+ * Places a shelved generator back onto an empty unlocked board cell (preserving all upgrades)
+ * and restores all high-tier items that were stored alongside it.
  */
 export function deployStoredGenerator(
   state: GameState,
@@ -292,9 +325,13 @@ export function deployStoredGenerator(
   const stored = storedList.find((g) => g.id === generatorId);
   if (!stored) return { ok: false, reason: 'GENERATOR_NOT_FOUND', state };
 
+  const storedItems = stored.storedItems ?? [];
   const emptyCells = getEmptyUnlockedCells(state);
   if (emptyCells.length === 0) {
     return { ok: false, reason: 'BOARD_FULL', state };
+  }
+  if (emptyCells.length < 1 + storedItems.length) {
+    return { ok: false, reason: 'NOT_ENOUGH_SPACE', state };
   }
 
   const targetCell = emptyCells[0];
@@ -306,14 +343,27 @@ export function deployStoredGenerator(
     minTierLevel: stored.minTierLevel,
   };
 
+  // Restore high-tier items into the nearest empty cells around the deployed generator
+  const remainingCells = emptyCells
+    .slice(1)
+    .sort((a, b) => getCellDistance(targetCell, a) - getCellDistance(targetCell, b));
+  const nextItems: Record<CellKey, ItemInstance> = { ...state.items };
+  for (let i = 0; i < storedItems.length; i++) {
+    nextItems[remainingCells[i]] = storedItems[i];
+  }
+
   return {
     ok: true,
     state: {
       ...state,
+      items: nextItems,
       generators: [...state.generators, deployed],
       storedGenerators: storedList.filter((g) => g.id !== generatorId),
     },
-    event: { generator: deployed },
+    event: {
+      generator: deployed,
+      restoredItemsCount: storedItems.length,
+    },
   };
 }
 

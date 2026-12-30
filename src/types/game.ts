@@ -49,7 +49,9 @@ export interface GeneratorInstance {
   minTierLevel: number;
 }
 
-export type StoredGenerator = Omit<GeneratorInstance, 'cellKey'>;
+export type StoredGenerator = Omit<GeneratorInstance, 'cellKey'> & {
+  storedItems?: ItemInstance[];
+};
 
 export interface PocketSlot {
   unlocked: boolean;

@@ -939,23 +939,50 @@ export const useGameStore = create<GameStore>((set, get) => {
       soundEngine.playTap();
       commitState(res.state);
       const branch = getBranchDefinition(res.event.branchId);
-      pushToast(`«${branch.shortName}» убран на склад (прокачка сохранена)`, 'info');
+      const details: string[] = [];
+      if (res.event.storedHighCount > 0) {
+        details.push(`сохранено редких: ${res.event.storedHighCount}`);
+      }
+      if (res.event.deletedLowCount > 0) {
+        details.push(`убрано мелких: ${res.event.deletedLowCount}`);
+      }
+      pushToast(
+        details.length > 0
+          ? `«${branch.shortName}» на складе (${details.join(', ')})`
+          : `«${branch.shortName}» убран на склад (прокачка сохранена)`,
+        'info',
+      );
       return true;
     },
 
     deployGeneratorFromShelf: (generatorId) => {
       soundEngine.unlock();
-      const res = deployStoredGenerator(get().game, generatorId);
+      const current = get().game;
+      const res = deployStoredGenerator(current, generatorId);
       if (!res.ok || !res.event) {
         if (res.reason === 'BOARD_FULL') {
           pushToast('Освободите клетку на поле, чтобы выставить генератор', 'info');
+        } else if (res.reason === 'NOT_ENOUGH_SPACE') {
+          const stored = (current.storedGenerators ?? []).find(
+            (g) => g.id === generatorId,
+          );
+          const itemsCount = stored?.storedItems?.length ?? 0;
+          pushToast(
+            `Нужно ${1 + itemsCount} своб. клеток (генератор + ${itemsCount} редк. предм.)`,
+            'info',
+          );
         }
         return false;
       }
       soundEngine.playUnlock();
       commitState(res.state);
       const branch = getBranchDefinition(res.event.generator.branchId);
-      pushToast(`«${branch.shortName}» возвращён на поле!`, 'success');
+      pushToast(
+        res.event.restoredItemsCount > 0
+          ? `«${branch.shortName}» и ${res.event.restoredItemsCount} редк. предм. возвращены!`
+          : `«${branch.shortName}» возвращён на поле!`,
+        'success',
+      );
       return true;
     },
 

@@ -358,11 +358,33 @@ export function migrateSaveData(raw: unknown): GameState | null {
         const branchId = normalizeBranchId(sg.branchId);
         if (placedBranchIds.has(branchId)) continue;
         if (storedGenerators.some((x) => x.branchId === branchId)) continue;
+        const parsedStoredItems: GameState['items'][CellKey][] = [];
+        if (Array.isArray(sg.storedItems)) {
+          for (const rawItem of sg.storedItems.slice(0, 42)) {
+            if (
+              isPlainObject(rawItem) &&
+              typeof rawItem.id === 'string' &&
+              typeof rawItem.branchId === 'string' &&
+              typeof rawItem.tier === 'number' &&
+              Number.isFinite(rawItem.tier) &&
+              rawItem.tier >= 1
+            ) {
+              const normBranch = normalizeBranchId(rawItem.branchId);
+              parsedStoredItems.push({
+                id: rawItem.id,
+                branchId: normBranch,
+                tier: Math.min(MAX_SAFE_TIER, Math.max(1, Math.floor(rawItem.tier))),
+              });
+              maxExistingId = Math.max(maxExistingId, extractItemNumericId(rawItem.id));
+            }
+          }
+        }
         storedGenerators.push({
           id: sg.id,
           branchId,
           critLevel: Math.max(0, Math.min(10, Math.floor(num(sg.critLevel, 0)))),
           minTierLevel: Math.max(0, Math.min(10, Math.floor(num(sg.minTierLevel, 0)))),
+          ...(parsedStoredItems.length > 0 ? { storedItems: parsedStoredItems } : {}),
         });
       }
     }
