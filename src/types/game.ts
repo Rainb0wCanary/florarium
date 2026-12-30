@@ -49,6 +49,8 @@ export interface GeneratorInstance {
   minTierLevel: number;
 }
 
+export type StoredGenerator = Omit<GeneratorInstance, 'cellKey'>;
+
 export interface PocketSlot {
   unlocked: boolean;
   item: ItemInstance | null;
@@ -122,6 +124,7 @@ export interface GameState {
   unlockedCells: CellKey[];
   items: Record<CellKey, ItemInstance>;
   generators: GeneratorInstance[];
+  storedGenerators?: StoredGenerator[];
   pendingGeneratorBranchId: string | null;
   pockets: PocketSlot[];
   coins: number;

@@ -503,3 +503,69 @@ export function getItemDisplayName(branchId: string, tier: number): string {
   const prestigeName = PRESTIGE_ITEM_NAMES[rank.formIndex] ?? PRESTIGE_ITEM_NAMES[0];
   return `${prestigeName} (${rank.rankName})`;
 }
+
+export interface BranchTrait {
+  family: BaseBranchId;
+  title: string;
+  shortDesc: string;
+}
+
+export const BRANCH_TRAITS: Record<BaseBranchId, BranchTrait> = {
+  sakura: {
+    family: 'sakura',
+    title: 'Весеннее тепло',
+    shortDesc: '+1.5 с к окну комбо при слиянии',
+  },
+  mint: {
+    family: 'mint',
+    title: 'Двойной росток',
+    shortDesc: '12% шанс создать 2 предмета за тап',
+  },
+  lavender: {
+    family: 'lavender',
+    title: 'Астральный резонанс',
+    shortDesc: '+15% к очкам рекорда за слияние',
+  },
+  peach: {
+    family: 'peach',
+    title: 'Сладкая выручка',
+    shortDesc: '+20% к монетам за слияние',
+  },
+  sky: {
+    family: 'sky',
+    title: 'Небесная искра',
+    shortDesc: '+8% к шансу крит-спавна',
+  },
+  amber: {
+    family: 'amber',
+    title: 'Янтарный светлячок',
+    shortDesc: '6% шанс +1 💎 за слияние (тир 4+)',
+  },
+  ocean: {
+    family: 'ocean',
+    title: 'Приливная волна',
+    shortDesc: '12% шанс +2 тира при крит-спавне',
+  },
+  forest: {
+    family: 'forest',
+    title: 'Древний корень',
+    shortDesc: '14% шанс ростка рядом (слияние тир 3+)',
+  },
+};
+
+export function getBranchTrait(branchId: string): BranchTrait {
+  const branch = getBranchDefinition(branchId);
+  return BRANCH_TRAITS[branch.family];
+}
+
+/**
+ * Gentle, capped yield multiplier for higher branches:
+ * +8% per base branch (up to +56% for Forest), +5% per rare branch, hard-capped at 2.0x.
+ */
+export function getBranchYieldMultiplier(branchId: string): number {
+  const idx = Math.max(0, getBranchIndexById(branchId));
+  if (idx === 0) return 1;
+  const baseBonus = Math.min(idx, 7) * 0.08;
+  const rareBonus = Math.max(0, idx - 7) * 0.05;
+  return Math.min(2.0, 1 + baseBonus + rareBonus);
+}

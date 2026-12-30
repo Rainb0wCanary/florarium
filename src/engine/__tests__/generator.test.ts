@@ -5,18 +5,25 @@ import {
   getDiamondExchangeCost,
   getGeneratorCost,
 } from '../../config/balance';
-import { getBranchByIndex } from '../../config/branches';
+import {
+  getBranchByIndex,
+  getBranchYieldMultiplier,
+} from '../../config/branches';
+import { getAchievementCurrentValue } from '../achievements';
 import { deleteBoardItem } from '../deletion';
 import {
   activateGenerator,
   buyGenerator,
+  deployStoredGenerator,
   exchangeCoinsForDiamonds,
   moveGenerator,
   placePendingGenerator,
+  storeGenerator,
   upgradeGeneratorCrit,
   upgradeGeneratorMinTier,
 } from '../generator';
-import { createInitialState } from '../serialization';
+import { applyMergeOutcome } from '../merge';
+import { createInitialState, migrateSaveData } from '../serialization';
 
 describe('generator engine', () => {
   it('places pending generator freely, moves it, and forbids deleting it', () => {
@@ -136,5 +143,67 @@ describe('generator engine', () => {
     const upgraded = upgradeGeneratorMinTier(eligible, 'gen_sakura');
     expect(upgraded.ok).toBe(true);
     expect(upgraded.state.generators[0].minTierLevel).toBe(1);
+  });
+
+  it('stores and deploys generators preserving upgrades, achievements, and save compatibility', () => {
+    let state = {
+      ...createInitialState(),
+      generators: [
+        { id: 'gen_sakura', branchId: 'sakura', cellKey: '0,3' as const, critLevel: 2, minTierLevel: 1 },
+        { id: 'gen_mint', branchId: 'mint', cellKey: '0,4' as const, critLevel: 1, minTierLevel: 0 },
+      ],
+      unlockedBranchIndices: [0, 1],
+      pendingGeneratorBranchId: null,
+    };
+
+    // Store mint generator -> keeps upgrades and preserves 'upgrades' achievement total (4)
+    const stored = storeGenerator(state, 'gen_mint');
+    expect(stored.ok).toBe(true);
+    expect(stored.state.generators).toHaveLength(1);
+    expect(stored.state.storedGenerators).toHaveLength(1);
+    expect(stored.state.storedGenerators![0].critLevel).toBe(1);
+    expect(getAchievementCurrentValue(stored.state, 'upgrades')).toBe(4);
+
+    // Cannot store the last remaining generator on the board
+    const blocked = storeGenerator(stored.state, 'gen_sakura');
+    expect(blocked.ok).toBe(false);
+    expect(blocked.reason).toBe('LAST_GENERATOR_ON_BOARD');
+
+    // Survives save migration cleanly
+    const migrated = migrateSaveData(stored.state);
+    expect(migrated).not.toBeNull();
+    expect(migrated!.storedGenerators).toHaveLength(1);
+    expect(migrated!.storedGenerators![0].branchId).toBe('mint');
+
+    // Deploy back onto board with upgrades intact
+    const deployed = deployStoredGenerator(migrated!, 'gen_mint');
+    expect(deployed.ok).toBe(true);
+    expect(deployed.state.generators).toHaveLength(2);
+    expect(deployed.state.storedGenerators).toHaveLength(0);
+    expect(deployed.state.generators.find((g) => g.id === 'gen_mint')?.critLevel).toBe(1);
+  });
+
+  it('applies gentle branch yield multiplier and unique branch traits', () => {
+    expect(getBranchYieldMultiplier('sakura')).toBe(1);
+    expect(getBranchYieldMultiplier('forest')).toBeCloseTo(1.56, 2);
+    expect(getBranchYieldMultiplier('flora_50')).toBe(2.0); // hard-capped at 2.0x
+
+    // Mint trait: double-spawn on rng < 0.12
+    const mintState = {
+      ...createInitialState(),
+      generators: [
+        { id: 'gen_mint', branchId: 'mint', cellKey: '0,3' as const, critLevel: 0, minTierLevel: 0 },
+      ],
+      pendingGeneratorBranchId: null,
+    };
+    const mintTap = activateGenerator(mintState, 'gen_mint', () => 0.05, 1000);
+    expect(mintTap.ok).toBe(true);
+    expect(mintTap.event?.spawned).toHaveLength(2);
+
+    // Peach trait (+20% coins) + yield multiplier (+24%) beats Sakura on same tier
+    const base = createInitialState();
+    const sakuraMerge = applyMergeOutcome(base, 'sakura', 3, '0,3', 1000, () => 0.99);
+    const peachMerge = applyMergeOutcome(base, 'peach', 3, '0,3', 1000, () => 0.99);
+    expect(peachMerge.coinsEarned).toBeGreaterThan(sakuraMerge.coinsEarned);
   });
 });

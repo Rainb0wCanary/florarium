@@ -16,7 +16,11 @@ import {
   getMinTierRequiredHighestTier,
   getMinTierUpgradeCost,
 } from '../config/balance';
-import { getBranchByIndex, getBranchIndexById } from '../config/branches';
+import {
+  getBranchByIndex,
+  getBranchDefinition,
+  getBranchIndexById,
+} from '../config/branches';
 import type {
   CellKey,
   EngineResult,
@@ -24,6 +28,7 @@ import type {
   GeneratorInstance,
   ItemInstance,
   SpawnedEntry,
+  StoredGenerator,
 } from '../types/game';
 import {
   getCellDistance,
@@ -147,22 +152,29 @@ export function activateGenerator(
     return a.localeCompare(b);
   });
 
-  // Spawn 1 item in the closest empty unlocked cell (or 2 items when double_spawn procs)
+  // Spawn 1 item in the closest empty unlocked cell (or 2 when double_spawn booster or mint trait procs)
+  const branchDef = getBranchDefinition(gen.branchId);
+  const family = branchDef.family;
   const critBoosterBonus =
     (state.activeBoosters?.crit_boost ?? 0) > now ? TIMED_BOOSTER_CRIT_BONUS : 0;
+  const skyInnateCrit = family === 'sky' ? 0.08 : 0;
   const critChance = Math.min(
     0.95,
     getCritChanceForLevel(gen.critLevel) +
       getDiamondCritBonus(state.diamondUpgrades?.critBoostLevel ?? 0) +
-      critBoosterBonus,
+      critBoosterBonus +
+      skyInnateCrit,
   );
   const minTier = getMinTierForLevel(gen.minTierLevel);
 
   const doubleSpawnActive = (state.activeBoosters?.double_spawn ?? 0) > now;
+  const doubleSpawnChance =
+    (doubleSpawnActive ? TIMED_BOOSTER_DOUBLE_SPAWN_CHANCE : 0) +
+    (family === 'mint' ? 0.12 : 0);
   const spawnCount =
-    doubleSpawnActive &&
+    doubleSpawnChance > 0 &&
     orderedCells.length >= 2 &&
-    rng() < TIMED_BOOSTER_DOUBLE_SPAWN_CHANCE
+    rng() < Math.min(0.85, doubleSpawnChance)
       ? 2
       : 1;
 
@@ -172,7 +184,8 @@ export function activateGenerator(
   for (let i = 0; i < spawnCount; i++) {
     const targetCell = orderedCells[i];
     const isCrit = rng() < critChance;
-    const tier = isCrit ? minTier + 1 : minTier;
+    const isOceanDoubleCrit = isCrit && family === 'ocean' && rng() < 0.12;
+    const tier = isCrit ? minTier + (isOceanDoubleCrit ? 2 : 1) : minTier;
     const { id, nextCounter } = allocateItemId(workingState);
     const item: ItemInstance = {
       id,
@@ -216,6 +229,91 @@ export function activateGenerator(
       boardFull: false,
       spawned,
     },
+  };
+}
+
+export interface StoreGeneratorEvent {
+  generatorId: string;
+  branchId: string;
+  fromKey: CellKey;
+}
+
+/**
+ * Moves a placed generator off the board into the generator shelf (preserving all upgrades).
+ * Always keeps at least 1 generator on the board.
+ */
+export function storeGenerator(
+  state: GameState,
+  generatorId: string,
+): EngineResult<StoreGeneratorEvent> {
+  const gen = state.generators.find((g) => g.id === generatorId);
+  if (!gen) return { ok: false, reason: 'GENERATOR_NOT_FOUND', state };
+  if (state.generators.length <= 1) {
+    return { ok: false, reason: 'LAST_GENERATOR_ON_BOARD', state };
+  }
+
+  const stored: StoredGenerator = {
+    id: gen.id,
+    branchId: gen.branchId,
+    critLevel: gen.critLevel,
+    minTierLevel: gen.minTierLevel,
+  };
+  const existingStored = (state.storedGenerators ?? []).filter(
+    (s) => s.id !== gen.id && s.branchId !== gen.branchId,
+  );
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      generators: state.generators.filter((g) => g.id !== generatorId),
+      storedGenerators: [...existingStored, stored],
+    },
+    event: {
+      generatorId: gen.id,
+      branchId: gen.branchId,
+      fromKey: gen.cellKey,
+    },
+  };
+}
+
+export interface DeployStoredGeneratorEvent {
+  generator: GeneratorInstance;
+}
+
+/**
+ * Places a shelved generator back onto an empty unlocked board cell (preserving all upgrades).
+ */
+export function deployStoredGenerator(
+  state: GameState,
+  generatorId: string,
+): EngineResult<DeployStoredGeneratorEvent> {
+  const storedList = state.storedGenerators ?? [];
+  const stored = storedList.find((g) => g.id === generatorId);
+  if (!stored) return { ok: false, reason: 'GENERATOR_NOT_FOUND', state };
+
+  const emptyCells = getEmptyUnlockedCells(state);
+  if (emptyCells.length === 0) {
+    return { ok: false, reason: 'BOARD_FULL', state };
+  }
+
+  const targetCell = emptyCells[0];
+  const deployed: GeneratorInstance = {
+    id: stored.id,
+    branchId: stored.branchId,
+    cellKey: targetCell,
+    critLevel: stored.critLevel,
+    minTierLevel: stored.minTierLevel,
+  };
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      generators: [...state.generators, deployed],
+      storedGenerators: storedList.filter((g) => g.id !== generatorId),
+    },
+    event: { generator: deployed },
   };
 }
 
@@ -395,7 +493,7 @@ export interface GeneratorUpgradeInfo {
 
 export function getGeneratorUpgradeInfo(
   state: GameState,
-  generator: GeneratorInstance,
+  generator: Pick<GeneratorInstance, 'branchId' | 'critLevel' | 'minTierLevel'>,
 ): GeneratorUpgradeInfo {
   const branchIndex = getBranchIndexById(generator.branchId);
   const highestInBranch = state.highestTierByBranch[generator.branchId] ?? 0;
@@ -443,7 +541,9 @@ export function upgradeGeneratorCrit(
   state: GameState,
   generatorId: string,
 ): EngineResult<{ generatorId: string; newLevel: number; cost: number }> {
-  const gen = state.generators.find((g) => g.id === generatorId);
+  const placedGen = state.generators.find((g) => g.id === generatorId);
+  const storedGen = (state.storedGenerators ?? []).find((g) => g.id === generatorId);
+  const gen = placedGen ?? storedGen;
   if (!gen) return { ok: false, reason: 'GENERATOR_NOT_FOUND', state };
 
   const info = getGeneratorUpgradeInfo(state, gen);
@@ -459,9 +559,16 @@ export function upgradeGeneratorCrit(
     state: {
       ...state,
       coins: state.coins - info.critCost,
-      generators: state.generators.map((g) =>
-        g.id === generatorId ? { ...g, critLevel: info.critNextLevel! } : g,
-      ),
+      generators: placedGen
+        ? state.generators.map((g) =>
+            g.id === generatorId ? { ...g, critLevel: info.critNextLevel! } : g,
+          )
+        : state.generators,
+      storedGenerators: storedGen
+        ? (state.storedGenerators ?? []).map((g) =>
+            g.id === generatorId ? { ...g, critLevel: info.critNextLevel! } : g,
+          )
+        : state.storedGenerators,
     },
     event: {
       generatorId,
@@ -475,7 +582,9 @@ export function upgradeGeneratorMinTier(
   state: GameState,
   generatorId: string,
 ): EngineResult<{ generatorId: string; newLevel: number; cost: number }> {
-  const gen = state.generators.find((g) => g.id === generatorId);
+  const placedGen = state.generators.find((g) => g.id === generatorId);
+  const storedGen = (state.storedGenerators ?? []).find((g) => g.id === generatorId);
+  const gen = placedGen ?? storedGen;
   if (!gen) return { ok: false, reason: 'GENERATOR_NOT_FOUND', state };
 
   const info = getGeneratorUpgradeInfo(state, gen);
@@ -494,9 +603,20 @@ export function upgradeGeneratorMinTier(
     state: {
       ...state,
       coins: state.coins - info.minTierCost,
-      generators: state.generators.map((g) =>
-        g.id === generatorId ? { ...g, minTierLevel: info.minTierNextLevel! } : g,
-      ),
+      generators: placedGen
+        ? state.generators.map((g) =>
+            g.id === generatorId
+              ? { ...g, minTierLevel: info.minTierNextLevel! }
+              : g,
+          )
+        : state.generators,
+      storedGenerators: storedGen
+        ? (state.storedGenerators ?? []).map((g) =>
+            g.id === generatorId
+              ? { ...g, minTierLevel: info.minTierNextLevel! }
+              : g,
+          )
+        : state.storedGenerators,
     },
     event: {
       generatorId,

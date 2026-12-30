@@ -16,6 +16,7 @@ import {
   createInitialState,
   deleteBoardItem,
   deletePocketItem,
+  deployStoredGenerator,
   exchangeCoinsForDiamonds,
   type DiamondUpgradeKind,
   executeBoardInteraction,
@@ -32,6 +33,7 @@ import {
   selectOrBuyFrame,
   selectOrBuySparkle,
   selectOrBuyTheme,
+  storeGenerator,
   unlockCellForDiamonds,
   unlockPocketSlot,
   upgradeGeneratorCrit,
@@ -162,6 +164,8 @@ export interface GameStore {
   purchaseTimedBooster: (boosterId: TimedBoosterId) => boolean;
   upgradeCrit: (generatorId: string) => void;
   upgradeMinTier: (generatorId: string) => void;
+  storeGeneratorToShelf: (generatorId: string) => boolean;
+  deployGeneratorFromShelf: (generatorId: string) => boolean;
   unlockPocket: (slotIndex: number) => void;
   storeItemInPocket: (cellKey: CellKey, slotIndex: number) => boolean;
   movePocketToBoard: (slotIndex: number, targetCellKey: CellKey) => boolean;
@@ -920,6 +924,38 @@ export const useGameStore = create<GameStore>((set, get) => {
       soundEngine.playUnlock();
       commitState(res.state);
       pushToast('Минимальный тир повышен', 'success');
+    },
+
+    storeGeneratorToShelf: (generatorId) => {
+      soundEngine.unlock();
+      const res = storeGenerator(get().game, generatorId);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'LAST_GENERATOR_ON_BOARD') {
+          pushToast('На поле должен остаться хотя бы один генератор', 'info');
+        }
+        return false;
+      }
+      soundEngine.playTap();
+      commitState(res.state);
+      const branch = getBranchDefinition(res.event.branchId);
+      pushToast(`«${branch.shortName}» убран на склад (прокачка сохранена)`, 'info');
+      return true;
+    },
+
+    deployGeneratorFromShelf: (generatorId) => {
+      soundEngine.unlock();
+      const res = deployStoredGenerator(get().game, generatorId);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'BOARD_FULL') {
+          pushToast('Освободите клетку на поле, чтобы выставить генератор', 'info');
+        }
+        return false;
+      }
+      soundEngine.playUnlock();
+      commitState(res.state);
+      const branch = getBranchDefinition(res.event.generator.branchId);
+      pushToast(`«${branch.shortName}» возвращён на поле!`, 'success');
+      return true;
     },
 
     unlockPocket: (slotIndex) => {

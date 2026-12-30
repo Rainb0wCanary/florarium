@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Archive,
+  ArrowUpRight,
   Clock,
   Coins,
   Flame,
@@ -34,7 +36,11 @@ import {
   getEffectiveComboWindowMs,
   getMinTierForLevel,
 } from '../../config/balance';
-import { getBranchByIndex } from '../../config/branches';
+import {
+  getBranchByIndex,
+  getBranchTrait,
+  getBranchYieldMultiplier,
+} from '../../config/branches';
 import { getThemeDefinition } from '../../config/themes';
 import {
   getCurrentBlessUpgradeCost,
@@ -59,6 +65,8 @@ export const GeneratorShopModal: React.FC = () => {
   const purchaseTimedBooster = useGameStore((s) => s.purchaseTimedBooster);
   const upgradeCrit = useGameStore((s) => s.upgradeCrit);
   const upgradeMinTier = useGameStore((s) => s.upgradeMinTier);
+  const storeGeneratorToShelf = useGameStore((s) => s.storeGeneratorToShelf);
+  const deployGeneratorFromShelf = useGameStore((s) => s.deployGeneratorFromShelf);
   const isDark = getThemeDefinition(game.cosmetics.activeThemeId).isDark;
 
   const activeTab = useGameStore((s) => s.shopTab);
@@ -608,11 +616,20 @@ export const GeneratorShopModal: React.FC = () => {
 
           {branchIndices.map((idx) => {
             const branch = getBranchByIndex(idx);
+            const trait = getBranchTrait(branch.id);
+            const yieldBonusPct = Math.round(
+              (getBranchYieldMultiplier(branch.id) - 1) * 100,
+            );
             const status = getGeneratorUnlockStatus(game, idx);
-            const genInstance = game.generators.find((g) => g.branchId === branch.id);
+            const placedGen = game.generators.find((g) => g.branchId === branch.id);
+            const storedGen = (game.storedGenerators ?? []).find(
+              (g) => g.branchId === branch.id,
+            );
+            const genInstance = placedGen ?? storedGen;
             const upgradeInfo = genInstance
               ? getGeneratorUpgradeInfo(game, genInstance)
               : null;
+            const canStore = Boolean(placedGen) && game.generators.length > 1;
             const prevBranch =
               status.requiredBranchId !== null
                 ? getBranchByIndex(idx - 1)
@@ -651,7 +668,7 @@ export const GeneratorShopModal: React.FC = () => {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <h3 className="text-[15px] font-extrabold truncate">
                         {branch.name}
                       </h3>
@@ -663,9 +680,24 @@ export const GeneratorShopModal: React.FC = () => {
                           Редкий
                         </span>
                       )}
+                      {yieldBonusPct > 0 && (
+                        <span
+                          className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full border"
+                          style={{
+                            background: 'var(--card-inner-bg)',
+                            borderColor: 'var(--tray-border)',
+                            color: isDark ? branch.palette.secondary : branch.palette.text,
+                          }}
+                        >
+                          +{yieldBonusPct}% доход
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[12px] font-semibold truncate" style={{ color: 'var(--text-secondary)' }}>
-                      {branch.subtitle}
+                    <p
+                      className="text-[11.5px] font-bold mt-0.5 leading-snug"
+                      style={{ color: isDark ? branch.palette.secondary : branch.palette.text }}
+                    >
+                      {trait.title}: <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>{trait.shortDesc}</span>
                     </p>
 
                     {!status.owned && !status.unlockedByTier && prevBranch && (
@@ -693,19 +725,54 @@ export const GeneratorShopModal: React.FC = () => {
 
                   {status.isPending && (
                     <span
-                      className="text-[11px] font-extrabold px-2.5 py-1 rounded-full border"
+                      className="text-[11px] font-extrabold px-2.5 py-1 rounded-full border shrink-0"
                       style={{
                         background: 'var(--card-inner-bg)',
                         borderColor: 'var(--tray-border)',
                         color: isDark ? branch.palette.secondary : branch.palette.text,
                       }}
                     >
-                      На поле
+                      Поставьте
                     </span>
+                  )}
+
+                  {placedGen && (
+                    <button
+                      type="button"
+                      disabled={!canStore}
+                      onClick={() => storeGeneratorToShelf(placedGen.id)}
+                      className="press-scale shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold border flex items-center gap-1 disabled:opacity-40"
+                      style={{
+                        background: 'var(--card-inner-bg)',
+                        borderColor: 'var(--tray-border)',
+                        color: 'var(--text-secondary)',
+                      }}
+                      title={
+                        canStore
+                          ? 'Убрать генератор на склад (прокачка сохранится)'
+                          : 'На поле должен остаться хотя бы один генератор'
+                      }
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      <span>На склад</span>
+                    </button>
+                  )}
+
+                  {storedGen && (
+                    <button
+                      type="button"
+                      disabled={!hasEmptyCell}
+                      onClick={() => deployGeneratorFromShelf(storedGen.id)}
+                      className="press-scale shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+                      style={{ background: branch.palette.primary }}
+                    >
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                      <span>На поле</span>
+                    </button>
                   )}
                 </div>
 
-                {/* Upgrades for placed generators */}
+                {/* Upgrades for placed or shelved generators */}
                 {genInstance && upgradeInfo && (
                   <div
                     className="grid grid-cols-2 gap-2 pt-2 border-t"

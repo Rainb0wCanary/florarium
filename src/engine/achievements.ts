@@ -36,11 +36,17 @@ export function getAchievementCurrentValue(
       }
       return maxTier;
     }
-    case 'upgrades':
-      return state.generators.reduce(
+    case 'upgrades': {
+      const placed = state.generators.reduce(
         (sum, g) => sum + g.critLevel + g.minTierLevel,
         0,
       );
+      const stored = (state.storedGenerators ?? []).reduce(
+        (sum, g) => sum + g.critLevel + g.minTierLevel,
+        0,
+      );
+      return placed + stored;
+    }
     case 'cell_buyer': {
       const maxCells = MAX_GRID_ROWS * MAX_GRID_COLS;
       if (state.unlockedCells.length >= maxCells) {

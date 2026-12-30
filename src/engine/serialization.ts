@@ -16,6 +16,7 @@ import type {
   CellKey,
   GameState,
   GeneratorInstance,
+  StoredGenerator,
   TimedBoosterId,
 } from '../types/game';
 import { isWithinMaxGrid, parseCellKey, toCellKey } from './grid';
@@ -40,6 +41,7 @@ export function createInitialState(): GameState {
     unlockedCells: [...INITIAL_GRID_CELLS],
     items: {},
     generators: [],
+    storedGenerators: [],
     pendingGeneratorBranchId: 'sakura',
     pockets: Array.from({ length: INITIAL_POCKET_SLOTS }, () => ({
       unlocked: false,
@@ -343,11 +345,35 @@ export function migrateSaveData(raw: unknown): GameState | null {
     }
   }
 
+  // Parse shelved generators BEFORE recovery so shelved generators are never overwritten or lost
+  const placedBranchIds = new Set(generators.map((g) => g.branchId));
+  const storedGenerators: StoredGenerator[] = [];
+  if (Array.isArray(raw.storedGenerators)) {
+    for (const sg of raw.storedGenerators) {
+      if (
+        isPlainObject(sg) &&
+        typeof sg.id === 'string' &&
+        typeof sg.branchId === 'string'
+      ) {
+        const branchId = normalizeBranchId(sg.branchId);
+        if (placedBranchIds.has(branchId)) continue;
+        if (storedGenerators.some((x) => x.branchId === branchId)) continue;
+        storedGenerators.push({
+          id: sg.id,
+          branchId,
+          critLevel: Math.max(0, Math.min(10, Math.floor(num(sg.critLevel, 0)))),
+          minTierLevel: Math.max(0, Math.min(10, Math.floor(num(sg.minTierLevel, 0)))),
+        });
+      }
+    }
+  }
+
   for (const branchIdx of unlockedBranchIndices) {
     const branchId = getBranchByIndex(branchIdx).id;
     const existsOnBoard = generators.some((g) => g.branchId === branchId);
+    const isStored = storedGenerators.some((g) => g.branchId === branchId);
     const isPending = pendingGeneratorBranchId === branchId;
-    if (existsOnBoard || isPending) continue;
+    if (existsOnBoard || isStored || isPending) continue;
 
     const freeCell = findFreeCell();
     if (freeCell) {
@@ -364,8 +390,18 @@ export function migrateSaveData(raw: unknown): GameState | null {
     }
   }
 
+  // If all generators were stored somehow (0 placed), auto-deploy the first stored one
+  if (generators.length === 0 && storedGenerators.length > 0) {
+    const freeCell = findFreeCell();
+    if (freeCell) {
+      const first = storedGenerators.shift()!;
+      generators.push({ ...first, cellKey: freeCell });
+      generatorCells.add(freeCell);
+    }
+  }
+
   // Ultimate safety net: if somehow zero generators exist and none pending, restore 'sakura'
-  if (generators.length === 0 && !pendingGeneratorBranchId) {
+  if (generators.length === 0 && storedGenerators.length === 0 && !pendingGeneratorBranchId) {
     pendingGeneratorBranchId = 'sakura';
   }
 
@@ -417,6 +453,7 @@ export function migrateSaveData(raw: unknown): GameState | null {
     unlockedCells,
     items,
     generators,
+    storedGenerators,
     pendingGeneratorBranchId,
     pockets,
     coins: num(raw.coins, base.coins),

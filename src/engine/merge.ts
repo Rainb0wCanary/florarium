@@ -11,6 +11,10 @@ import {
   getMergeCoins,
   getMergeScore,
 } from '../config/balance';
+import {
+  getBranchDefinition,
+  getBranchYieldMultiplier,
+} from '../config/branches';
 import type {
   CellKey,
   DiscoveryEvent,
@@ -19,7 +23,14 @@ import type {
   GameState,
   ItemInstance,
 } from '../types/game';
-import { isCellOccupiedByGenerator, isCellUnlocked, parseCellKey, toCellKey } from './grid';
+import {
+  getCellDistance,
+  getEmptyUnlockedCells,
+  isCellOccupiedByGenerator,
+  isCellUnlocked,
+  parseCellKey,
+  toCellKey,
+} from './grid';
 
 export function makeDiscoveryKey(branchId: string, tier: number): string {
   return `${branchId}:${tier}`;
@@ -121,11 +132,17 @@ export function applyMergeOutcome(
   luckyCoins: boolean;
   discovery: DiscoveryEvent | null;
 } {
+  const branchDef = getBranchDefinition(branchId);
+  const family = branchDef.family;
+  const branchYieldMult = getBranchYieldMultiplier(branchId);
+
   const comboFreezeActive = (baseState.activeBoosters?.combo_freeze ?? 0) > now;
-  const comboWindowMs = getEffectiveComboWindowMs(
-    baseState.diamondUpgrades?.comboTimeLevel ?? 0,
-    comboFreezeActive,
-  );
+  const sakuraComboBonusMs = family === 'sakura' ? 1500 : 0;
+  const comboWindowMs =
+    getEffectiveComboWindowMs(
+      baseState.diamondUpgrades?.comboTimeLevel ?? 0,
+      comboFreezeActive,
+    ) + sakuraComboBonusMs;
   const isComboContinued =
     baseState.lastMergeAt > 0 && now - baseState.lastMergeAt <= comboWindowMs;
   const comboCount = isComboContinued ? baseState.comboCount + 1 : 1;
@@ -152,23 +169,34 @@ export function applyMergeOutcome(
   );
   const luckyCoins =
     luckyCoinsActive && rng() < TIMED_BOOSTER_LUCKY_COINS_CHANCE;
-  const coinsEarned = luckyCoins
-    ? baseCoins * TIMED_BOOSTER_LUCKY_COINS_MULT
-    : baseCoins;
+  const peachCoinsMult = family === 'peach' ? 1.2 : 1;
+  const coinsEarned = Math.round(
+    (luckyCoins ? baseCoins * TIMED_BOOSTER_LUCKY_COINS_MULT : baseCoins) *
+      branchYieldMult *
+      peachCoinsMult,
+  );
 
-  const scoreEarned = getMergeScore(finalTier, comboCount, scoreBoosterActive);
+  const baseScore = getMergeScore(finalTier, comboCount, scoreBoosterActive);
+  const lavenderScoreMult = family === 'lavender' ? 1.15 : 1;
+  const scoreEarned = Math.round(
+    baseScore * branchYieldMult * lavenderScoreMult,
+  );
+
   const boosterDiamondDrop =
     diamondsBoosterActive &&
     finalTier >= 3 &&
     rng() < TIMED_BOOSTER_DIAMOND_DROP_CHANCE
       ? 1
       : 0;
+  const amberDiamondDrop =
+    family === 'amber' && finalTier >= 4 && rng() < 0.06 ? 1 : 0;
   const bonusDiamonds =
     getHighTierMergeDiamonds(finalTier) +
     getComboMilestoneDiamonds(comboCount, finalTier) +
-    boosterDiamondDrop;
+    boosterDiamondDrop +
+    amberDiamondDrop;
 
-  const { id, nextCounter } = allocateItemId(baseState);
+  let { id, nextCounter } = allocateItemId(baseState);
   const mergedItem: ItemInstance = {
     id,
     branchId,
@@ -176,16 +204,38 @@ export function applyMergeOutcome(
     createdAt: now,
   };
 
+  const nextItems: Record<CellKey, ItemInstance> = {
+    ...baseState.items,
+    [targetCellKey]: mergedItem,
+  };
+
+  // Forest trait: 14% chance on tier >= 3 merge to sprout a free tier-1 item nearby
+  if (family === 'forest' && finalTier >= 3 && rng() < 0.14) {
+    const emptyNear = getEmptyUnlockedCells({ ...baseState, items: nextItems });
+    if (emptyNear.length > 0) {
+      emptyNear.sort(
+        (a, b) =>
+          getCellDistance(targetCellKey, a) - getCellDistance(targetCellKey, b),
+      );
+      const sproutCell = emptyNear[0];
+      const sproutId = `it_${nextCounter}`;
+      nextCounter += 1;
+      nextItems[sproutCell] = {
+        id: sproutId,
+        branchId,
+        tier: 1,
+        createdAt: now,
+      };
+    }
+  }
+
   const nextRecordScore = baseState.currentRecordScore + scoreEarned;
   const newBest = nextRecordScore > baseState.bestRecordScore;
   const bestRecordScore = Math.max(baseState.bestRecordScore, nextRecordScore);
 
   const updated: GameState = {
     ...baseState,
-    items: {
-      ...baseState.items,
-      [targetCellKey]: mergedItem,
-    },
+    items: nextItems,
     coins: baseState.coins + coinsEarned,
     diamonds: baseState.diamonds + bonusDiamonds,
     currentRecordScore: nextRecordScore,
