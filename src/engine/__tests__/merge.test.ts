@@ -99,13 +99,13 @@ describe('merge engine', () => {
     expect(getItemDisplayName('sakura', 13)).toContain('Пастельный');
   });
 
-  it('awards bonus diamonds on high-tier merges and combo milestones', () => {
+  it('awards bonus diamonds on high-tier merges and combo milestones (tier >= 3, every 10th combo)', () => {
     const base = createInitialState();
     const state = {
       ...base,
       diamonds: 0,
       discoveredItems: { 'sakura:5': true },
-      comboCount: 4,
+      comboCount: 9,
       lastMergeAt: 1000,
       items: {
         '0,3': { id: 'a', branchId: 'sakura', tier: 4 },
@@ -115,9 +115,12 @@ describe('merge engine', () => {
 
     const res = executeBoardInteraction(state, '0,3', '0,4', 2000);
     expect(res.ok).toBe(true);
-    const expectedBonus = getHighTierMergeDiamonds(5) + getComboMilestoneDiamonds(5);
-    expect(expectedBonus).toBe(2); // +1 for tier 5, +1 for combo x5
+    const expectedBonus = getHighTierMergeDiamonds(5) + getComboMilestoneDiamonds(10, 5);
+    expect(expectedBonus).toBe(2); // +1 for tier 5, +1 for combo x10
     expect(res.event?.bonusDiamonds).toBe(expectedBonus);
     expect(res.state.diamonds).toBe(expectedBonus);
+
+    // Tier-2 merges never award combo milestone diamonds
+    expect(getComboMilestoneDiamonds(10, 2)).toBe(0);
   });
 });

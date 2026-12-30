@@ -13,7 +13,6 @@ import { GeneratorArtwork } from '../../assets/svg/GeneratorArtwork';
 import {
   BONUS_CELLS_PER_GENERATOR,
   COMBO_TIME_UPGRADE_STEP_MS,
-  DIAMOND_BLESS_UPGRADE_COST,
   DIAMOND_COIN_BOOST_COSTS,
   DIAMOND_COIN_BOOST_STEP,
   DIAMOND_COIN_CHEST_COST,
@@ -21,7 +20,6 @@ import {
   DIAMOND_CRIT_BOOST_COSTS,
   DIAMOND_CRIT_BOOST_STEP,
   DIAMOND_EXCHANGE_AMOUNT,
-  DIAMOND_HIGH_SPAWN_COST,
   GENERATOR_PURCHASE_BONUS_DIAMONDS,
   getCoinChestReward,
   getCritChanceForLevel,
@@ -32,6 +30,8 @@ import {
 import { getBranchByIndex } from '../../config/branches';
 import { getThemeDefinition } from '../../config/themes';
 import {
+  getCurrentBlessUpgradeCost,
+  getCurrentHighSpawnCost,
   getDiamondUpgradeNextCost,
   getGeneratorUnlockStatus,
   getGeneratorUpgradeInfo,
@@ -58,6 +58,7 @@ export const GeneratorShopModal: React.FC = () => {
   const exchangeCost = getDiamondExchangeCost(
     game.unlockedBranchIndices.length,
     game.stats.purchasedCellsCount,
+    game.stats.diamondExchangesCount ?? 0,
   );
   const canExchange = game.coins >= exchangeCost;
 
@@ -65,6 +66,8 @@ export const GeneratorShopModal: React.FC = () => {
     game.unlockedBranchIndices.length,
     game.stats.purchasedCellsCount,
   );
+  const highSpawnCost = getCurrentHighSpawnCost(game);
+  const blessUpgradeCost = getCurrentBlessUpgradeCost(game);
   const coinBoostCost = getDiamondUpgradeNextCost(game, 'coinBoost');
   const comboTimeCost = getDiamondUpgradeNextCost(game, 'comboTime');
   const critBoostCost = getDiamondUpgradeNextCost(game, 'critBoost');
@@ -383,13 +386,13 @@ export const GeneratorShopModal: React.FC = () => {
 
               <button
                 type="button"
-                disabled={game.diamonds < DIAMOND_HIGH_SPAWN_COST || !hasEmptyCell}
+                disabled={game.diamonds < highSpawnCost || !hasEmptyCell}
                 onClick={purchaseHighSpawn}
                 className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
                 style={{ background: 'var(--accent-primary)' }}
               >
                 <Gem className="w-3.5 h-3.5" />
-                <span className="tabular-nums">{DIAMOND_HIGH_SPAWN_COST}</span>
+                <span className="tabular-nums">{formatCompact(highSpawnCost)}</span>
               </button>
             </div>
 
@@ -423,13 +426,13 @@ export const GeneratorShopModal: React.FC = () => {
 
               <button
                 type="button"
-                disabled={game.diamonds < DIAMOND_BLESS_UPGRADE_COST || !hasBoardItems}
+                disabled={game.diamonds < blessUpgradeCost || !hasBoardItems}
                 onClick={purchaseBlessUpgrade}
                 className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
                 style={{ background: 'var(--accent-secondary)' }}
               >
                 <Gem className="w-3.5 h-3.5" />
-                <span className="tabular-nums">{DIAMOND_BLESS_UPGRADE_COST}</span>
+                <span className="tabular-nums">{formatCompact(blessUpgradeCost)}</span>
               </button>
             </div>
           </div>

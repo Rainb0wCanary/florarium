@@ -52,6 +52,7 @@ export function createInitialState(): GameState {
       purchasedCellsCount: 0,
       totalDeletions: 0,
       diamondShopPurchases: 0,
+      diamondExchangesCount: 0,
     },
     diamondUpgrades: {
       coinBoostLevel: 0,
@@ -418,6 +419,7 @@ export function migrateSaveData(raw: unknown): GameState | null {
       purchasedCellsCount: num(rawStats.purchasedCellsCount, 0),
       totalDeletions: num(rawStats.totalDeletions, 0),
       diamondShopPurchases: num(rawStats.diamondShopPurchases, 0),
+      diamondExchangesCount: num(rawStats.diamondExchangesCount, 0),
     },
     diamondUpgrades: {
       coinBoostLevel: Math.max(

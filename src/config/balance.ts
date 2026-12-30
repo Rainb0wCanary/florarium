@@ -35,8 +35,8 @@ export const INITIAL_DIAMONDS = 10;
 export const INITIAL_POCKET_SLOTS = 4;
 export const BONUS_CELLS_PER_GENERATOR = 2;
 
-export const COMBO_WINDOW_MS = 8000;
-export const COMBO_TIME_UPGRADE_STEP_MS = 1500;
+export const COMBO_WINDOW_MS = 6000;
+export const COMBO_TIME_UPGRADE_STEP_MS = 800;
 export const MAX_COMBO_BONUS_STEPS = 8;
 export const COMBO_STEP_MULTIPLIER = 0.1;
 
@@ -56,6 +56,7 @@ export const DIAMOND_CRIT_BOOST_STEP = 0.03;
 
 export const DIAMOND_COIN_CHEST_COST = 20;
 export const DIAMOND_HIGH_SPAWN_COST = 35;
+export const DIAMOND_HIGH_SPAWN_MAX_TIER = 14;
 export const DIAMOND_BLESS_UPGRADE_COST = 60;
 
 export const ITEMS_PER_RANK = 12;
@@ -114,8 +115,23 @@ export function getCoinChestReward(
   unlockedBranchesCount: number,
   purchasedCellsCount: number,
 ): number {
-  const base = getDiamondExchangeCost(unlockedBranchesCount, purchasedCellsCount);
-  return Math.max(1500, Math.round(base * 4));
+  const base = getBaseDiamondExchangeCost(unlockedBranchesCount, purchasedCellsCount);
+  return Math.max(900, Math.round(base * 2.2));
+}
+
+export function getDiamondHighSpawnCost(maxBranchTier: number): number {
+  const effectiveTier = Math.max(
+    4,
+    Math.min(DIAMOND_HIGH_SPAWN_MAX_TIER, Math.floor(maxBranchTier) - 2),
+  );
+  return DIAMOND_HIGH_SPAWN_COST + Math.max(0, effectiveTier - 4) * 15;
+}
+
+export function getDiamondBlessUpgradeCost(topBoardTier: number): number {
+  const safeTier = Math.max(1, Math.floor(topBoardTier));
+  return Math.round(
+    DIAMOND_BLESS_UPGRADE_COST * Math.pow(1.25, Math.max(0, safeTier - 6)),
+  );
 }
 
 export function getMergeCoins(
@@ -137,29 +153,42 @@ export function getMergeScore(newTier: number, comboCount: number): number {
 }
 
 export function getDiscoveryDiamonds(tier: number): number {
-  return 3 + Math.floor(Math.max(1, tier) * 0.75);
+  return Math.min(30, 3 + Math.floor(Math.max(1, tier) * 0.75));
 }
 
-/** Bonus diamonds awarded on every high-tier merge (tier >= 5) */
+/** Bonus diamonds awarded on every high-tier merge (tier >= 5), capped to prevent runaway farming */
 export function getHighTierMergeDiamonds(newTier: number): number {
   if (newTier < 5) return 0;
-  return 1 + Math.floor((newTier - 5) / 2);
+  return Math.min(8, 1 + Math.floor((newTier - 5) / 2));
 }
 
-/** Bonus diamonds awarded on every 5th combo step (5, 10, 15, ...) */
-export function getComboMilestoneDiamonds(comboCount: number): number {
-  if (comboCount < 5 || comboCount % 5 !== 0) return 0;
-  return Math.min(4, Math.floor(comboCount / 5));
+/** Bonus diamonds awarded on every 10th combo step for merges of tier >= 3 */
+export function getComboMilestoneDiamonds(
+  comboCount: number,
+  newTier: number = 3,
+): number {
+  if (newTier < 3 || comboCount < 10 || comboCount % 10 !== 0) return 0;
+  return Math.min(2, Math.floor(comboCount / 10));
 }
 
-/** Coin cost to exchange for DIAMOND_EXCHANGE_AMOUNT diamonds */
-export function getDiamondExchangeCost(
+export function getBaseDiamondExchangeCost(
   unlockedBranchesCount: number,
   purchasedCellsCount: number,
 ): number {
   const branches = Math.max(1, unlockedBranchesCount);
   const cells = Math.max(0, purchasedCellsCount);
   return Math.round(350 * Math.pow(1.4, branches - 1) + cells * 50);
+}
+
+/** Progressive coin cost to exchange for DIAMOND_EXCHANGE_AMOUNT diamonds */
+export function getDiamondExchangeCost(
+  unlockedBranchesCount: number,
+  purchasedCellsCount: number,
+  exchangesCount: number = 0,
+): number {
+  const base = getBaseDiamondExchangeCost(unlockedBranchesCount, purchasedCellsCount);
+  const ex = Math.max(0, Math.floor(exchangesCount));
+  return Math.round(base * Math.pow(1.18, Math.min(ex, 80)) + ex * 150);
 }
 
 export function getGeneratorUnlockTierReq(branchIndex: number): number {

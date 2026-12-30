@@ -125,7 +125,8 @@ export function applyMergeOutcome(
   );
   const scoreEarned = getMergeScore(newTier, comboCount);
   const bonusDiamonds =
-    getHighTierMergeDiamonds(newTier) + getComboMilestoneDiamonds(comboCount);
+    getHighTierMergeDiamonds(newTier) +
+    getComboMilestoneDiamonds(comboCount, newTier);
 
   const { id, nextCounter } = allocateItemId(baseState);
   const mergedItem: ItemInstance = {

@@ -102,6 +102,7 @@ export interface GameStats {
   purchasedCellsCount: number;
   totalDeletions: number;
   diamondShopPurchases: number;
+  diamondExchangesCount?: number;
 }
 
 export interface GameState {

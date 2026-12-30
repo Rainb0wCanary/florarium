@@ -336,9 +336,11 @@ export function buyGenerator(
 export function exchangeCoinsForDiamonds(
   state: GameState,
 ): EngineResult<{ coinsSpent: number; diamondsGained: number }> {
+  const prevExchanges = state.stats.diamondExchangesCount ?? 0;
   const cost = getDiamondExchangeCost(
     state.unlockedBranchIndices.length,
     state.stats.purchasedCellsCount,
+    prevExchanges,
   );
   if (state.coins < cost) {
     return { ok: false, reason: 'NOT_ENOUGH_COINS', state };
@@ -349,6 +351,10 @@ export function exchangeCoinsForDiamonds(
       ...state,
       coins: state.coins - cost,
       diamonds: state.diamonds + DIAMOND_EXCHANGE_AMOUNT,
+      stats: {
+        ...state.stats,
+        diamondExchangesCount: prevExchanges + 1,
+      },
     },
     event: {
       coinsSpent: cost,

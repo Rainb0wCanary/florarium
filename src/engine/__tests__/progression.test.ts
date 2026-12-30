@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS } from '../../config/achievements';
-import { MAX_GRID_COLS, MAX_GRID_ROWS } from '../../config/balance';
+import {
+  DIAMOND_COIN_CHEST_COST,
+  DIAMOND_EXCHANGE_AMOUNT,
+  DIAMOND_HIGH_SPAWN_MAX_TIER,
+  MAX_GRID_COLS,
+  MAX_GRID_ROWS,
+  getCoinChestReward,
+  getDiamondBlessUpgradeCost,
+  getDiamondExchangeCost,
+  getDiscoveryDiamonds,
+} from '../../config/balance';
 import { getItemDisplayName, getRankInfo } from '../../config/branches';
 import { FRAME_STYLES, SPARKLE_STYLES, THEMES } from '../../config/themes';
 import {
@@ -252,7 +262,7 @@ describe('achievements, pockets, and save serialization', () => {
 
     const chest = buyDiamondCoinChest(up2.state);
     expect(chest.ok).toBe(true);
-    expect(chest.state.coins).toBeGreaterThanOrEqual(1500);
+    expect(chest.state.coins).toBeGreaterThanOrEqual(900);
 
     const spawn = buyDiamondHighSpawn(chest.state, () => 0, 1000);
     expect(spawn.ok).toBe(true);
@@ -321,6 +331,37 @@ describe('achievements, pockets, and save serialization', () => {
     );
     expect(getAchievementCurrentValue(fullBoardState, 'cell_buyer')).toBeGreaterThanOrEqual(
       cellBuyerMax,
+    );
+  });
+
+  it('prevents infinite diamond/tier/chest economy exploits', () => {
+    // 1. Discovery diamonds never pay back Bless Upgrade cost even at tier 100+
+    expect(getDiscoveryDiamonds(100)).toBeLessThan(getDiamondBlessUpgradeCost(100));
+    expect(getDiamondBlessUpgradeCost(30)).toBeGreaterThan(getDiamondBlessUpgradeCost(6));
+
+    // 2. High Spawn tier is capped so players cannot print tier 50+ items
+    const highState = {
+      ...createInitialState(),
+      diamonds: 5000,
+      highestTierByBranch: { sakura: 60 },
+      generators: [
+        { id: 'gen_sakura', branchId: 'sakura', cellKey: '0,3' as const, critLevel: 0, minTierLevel: 0 },
+      ],
+      pendingGeneratorBranchId: null,
+    };
+    const spawn = buyDiamondHighSpawn(highState, () => 0, 1000);
+    expect(spawn.ok).toBe(true);
+    expect(spawn.event!.item.tier).toBeLessThanOrEqual(DIAMOND_HIGH_SPAWN_MAX_TIER);
+
+    // 3. Coin Chest -> Diamond Exchange round-trip is always a net diamond loss
+    const chestCoins = getCoinChestReward(8, 18);
+    const exchangeCost = getDiamondExchangeCost(8, 18, 0);
+    const diamondsBack = Math.floor(chestCoins / exchangeCost) * DIAMOND_EXCHANGE_AMOUNT;
+    expect(diamondsBack).toBeLessThan(DIAMOND_COIN_CHEST_COST);
+
+    // 4. Diamond exchange cost escalates with each exchange
+    expect(getDiamondExchangeCost(8, 18, 10)).toBeGreaterThan(
+      getDiamondExchangeCost(8, 18, 0),
     );
   });
 });
