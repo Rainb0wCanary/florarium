@@ -6,7 +6,6 @@ import {
   Globe,
   Pencil,
   RefreshCw,
-  ShieldOff,
   Sparkles,
   Trophy,
   Users,
@@ -260,19 +259,7 @@ export const GlobalStatsModal: React.FC = () => {
           )}
 
           {/* Player's own card + custom nickname editor */}
-          {selfExcluded ? (
-            <div
-              className="rounded-2xl p-3 border flex items-center gap-2.5 text-[12px] font-bold"
-              style={{
-                background: 'rgba(138, 108, 209, 0.1)',
-                borderColor: 'var(--tray-border)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <ShieldOff className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-secondary)' }} />
-              <span>Тестовый аккаунт — скрыт из глобальной статистики и рейтинга.</span>
-            </div>
-          ) : data?.self ? (
+          {!selfExcluded && data?.self ? (
             <div
               className="rounded-2xl p-3 border flex flex-col gap-2"
               style={{
