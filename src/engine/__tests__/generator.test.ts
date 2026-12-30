@@ -160,21 +160,30 @@ describe('generator engine', () => {
         '1,4': { id: 'it_high', branchId: 'mint', tier: 7 }, // > 3 -> stored with generator
         '1,5': { id: 'it_other', branchId: 'sakura', tier: 2 }, // other branch -> untouched
       },
+      pockets: [
+        { unlocked: true, item: { id: 'pk_low', branchId: 'mint', tier: 3 } }, // <= 3 -> deleted
+        { unlocked: true, item: { id: 'pk_high', branchId: 'mint', tier: 6 } }, // > 3 -> stored
+        { unlocked: true, item: { id: 'pk_other', branchId: 'sakura', tier: 4 } }, // untouched
+        { unlocked: false, item: null },
+      ],
       unlockedBranchIndices: [0, 1],
       pendingGeneratorBranchId: null,
     };
 
     const stored = storeGenerator(state, 'gen_mint');
     expect(stored.ok).toBe(true);
-    expect(stored.event?.deletedLowCount).toBe(2);
-    expect(stored.event?.storedHighCount).toBe(1);
+    expect(stored.event?.deletedLowCount).toBe(3);
+    expect(stored.event?.storedHighCount).toBe(2);
     expect(stored.state.currentRecordScore).toBe(5000); // record score untouched
     expect(stored.state.items['0,5']).toBeUndefined();
     expect(stored.state.items['1,3']).toBeUndefined();
     expect(stored.state.items['1,4']).toBeUndefined();
     expect(stored.state.items['1,5']?.id).toBe('it_other');
-    expect(stored.state.storedGenerators![0].storedItems).toHaveLength(1);
-    expect(stored.state.storedGenerators![0].storedItems![0].id).toBe('it_high');
+    expect(stored.state.pockets[0].item).toBeNull();
+    expect(stored.state.pockets[1].item).toBeNull();
+    expect(stored.state.pockets[2].item?.id).toBe('pk_other');
+    expect(stored.state.storedGenerators![0].storedItems).toHaveLength(2);
+    expect(stored.state.storedGenerators![0].storedItems!.map((i) => i.id)).toEqual(['it_high', 'pk_high']);
     expect(getAchievementCurrentValue(stored.state, 'upgrades')).toBe(5);
 
     // Cannot store the last remaining generator on the board
@@ -186,17 +195,19 @@ describe('generator engine', () => {
     const migrated = migrateSaveData(stored.state);
     expect(migrated).not.toBeNull();
     expect(migrated!.storedGenerators).toHaveLength(1);
-    expect(migrated!.storedGenerators![0].storedItems).toHaveLength(1);
+    expect(migrated!.storedGenerators![0].storedItems).toHaveLength(2);
     expect(migrated!.storedGenerators![0].storedItems![0].tier).toBe(7);
 
-    // Deploy back onto board restores generator AND high-tier item
+    // Deploy back onto board restores generator AND both high-tier items (from board + pocket)
     const deployed = deployStoredGenerator(migrated!, 'gen_mint');
     expect(deployed.ok).toBe(true);
-    expect(deployed.event?.restoredItemsCount).toBe(1);
+    expect(deployed.event?.restoredItemsCount).toBe(2);
     expect(deployed.state.generators).toHaveLength(2);
     expect(deployed.state.storedGenerators).toHaveLength(0);
     const restoredHigh = Object.values(deployed.state.items).find((i) => i.id === 'it_high');
+    const restoredPocketHigh = Object.values(deployed.state.items).find((i) => i.id === 'pk_high');
     expect(restoredHigh?.tier).toBe(7);
+    expect(restoredPocketHigh?.tier).toBe(6);
   });
 
   it('applies gentle branch yield multiplier and unique branch traits', () => {

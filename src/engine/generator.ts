@@ -289,6 +289,18 @@ export function storeGenerator(
     }
   }
 
+  const nextPockets = state.pockets.map((slot) => {
+    if (!slot.item || slot.item.branchId !== gen.branchId) {
+      return slot;
+    }
+    if (slot.item.tier <= lowTierMax) {
+      deletedLowCount += 1;
+    } else {
+      storedItems.push(slot.item);
+    }
+    return { ...slot, item: null };
+  });
+
   // Keep highest-tier items first so they restore closest to the generator
   storedItems.sort((a, b) => b.tier - a.tier);
 
@@ -308,6 +320,7 @@ export function storeGenerator(
     state: {
       ...state,
       items: nextItems,
+      pockets: nextPockets,
       generators: state.generators.filter((g) => g.id !== generatorId),
       storedGenerators: [...existingStored, stored],
     },
