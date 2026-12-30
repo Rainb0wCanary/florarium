@@ -133,7 +133,7 @@ export function getMergeCoins(
 
 export function getMergeScore(newTier: number, comboCount: number): number {
   const comboMult = getComboMultiplier(comboCount);
-  return Math.round(10 * Math.pow(1.55, Math.max(0, newTier - 1)) * comboMult);
+  return Math.round(5 * Math.pow(1.55, Math.max(0, newTier - 1)) * comboMult);
 }
 
 export function getDiscoveryDiamonds(tier: number): number {

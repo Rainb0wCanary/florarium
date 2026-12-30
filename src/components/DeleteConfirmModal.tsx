@@ -3,6 +3,7 @@ import { AlertTriangle, Trash2, X } from 'lucide-react';
 import { ItemArtwork } from '../assets/svg/ItemArtwork';
 import { getItemDisplayName } from '../config/branches';
 import { useGameStore } from '../store/gameStore';
+import { formatScore } from '../utils/format';
 
 const HOLD_DURATION_MS = 500;
 
@@ -94,9 +95,9 @@ export const DeleteConfirmModal: React.FC = () => {
               />
               <p className="text-[12.5px] font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
                 Удаление сбросит текущую шкалу рекорда (
-                <strong>{game.currentRecordScore.toLocaleString('ru-RU')}</strong> очк.) до 0.
+                <strong>{formatScore(game.currentRecordScore)}</strong> очк.) до 0.
                 Абсолютный рекорд (
-                <strong>{game.bestRecordScore.toLocaleString('ru-RU')}</strong>) сохранится.
+                <strong>{formatScore(game.bestRecordScore)}</strong>) сохранится.
               </p>
             </div>
 

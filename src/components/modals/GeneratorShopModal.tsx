@@ -38,6 +38,7 @@ import {
   getNextAvailableBranchIndex,
 } from '../../engine';
 import { useGameStore } from '../../store/gameStore';
+import { formatCompact } from '../../utils/format';
 
 export const GeneratorShopModal: React.FC = () => {
   const game = useGameStore((s) => s.game);
@@ -94,7 +95,7 @@ export const GeneratorShopModal: React.FC = () => {
             <p className="text-[12px] font-semibold mt-1" style={{ color: 'var(--text-secondary)' }}>
               {activeTab === 'generators'
                 ? `Новый генератор дарит +${BONUS_CELLS_PER_GENERATOR} клетки и +${GENERATOR_PURCHASE_BONUS_DIAMONDS} 💎`
-                : `У вас ${game.diamonds.toLocaleString('ru-RU')} 💎 — тратьте на усиления и бонусы`}
+                : `У вас ${formatCompact(game.diamonds)} 💎 — тратьте на усиления и бонусы`}
             </p>
           </div>
           <button
@@ -335,7 +336,7 @@ export const GeneratorShopModal: React.FC = () => {
                     Сундук монет
                   </h4>
                   <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                    Мгновенно +{coinChestReward.toLocaleString('ru-RU')} монет
+                    Мгновенно +{formatCompact(coinChestReward)} монет
                   </p>
                 </div>
               </div>
@@ -470,7 +471,7 @@ export const GeneratorShopModal: React.FC = () => {
               style={{ background: 'var(--accent-secondary)' }}
             >
               <Coins className="w-3.5 h-3.5" />
-              <span className="tabular-nums">{exchangeCost.toLocaleString('ru-RU')}</span>
+              <span className="tabular-nums">{formatCompact(exchangeCost)}</span>
             </button>
           </div>
 
@@ -555,7 +556,7 @@ export const GeneratorShopModal: React.FC = () => {
                       style={{ background: branch.palette.primary }}
                     >
                       <Coins className="w-3.5 h-3.5" />
-                      <span className="tabular-nums">{status.cost.toLocaleString('ru-RU')}</span>
+                      <span className="tabular-nums">{formatCompact(status.cost)}</span>
                     </button>
                   )}
 
@@ -603,7 +604,7 @@ export const GeneratorShopModal: React.FC = () => {
                       </div>
                       <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-secondary)' }}>
                         {upgradeInfo.critCost !== null
-                          ? `Улучшить: ${upgradeInfo.critCost.toLocaleString('ru-RU')} мон.`
+                          ? `Улучшить: ${formatCompact(upgradeInfo.critCost)} мон.`
                           : 'Максимум'}
                       </span>
                     </button>
@@ -635,7 +636,7 @@ export const GeneratorShopModal: React.FC = () => {
                           ? 'Максимум'
                           : !upgradeInfo.minTierUnlockedByProgress
                             ? `Нужен тир ${upgradeInfo.minTierRequiredHighest}`
-                            : `Улучшить: ${upgradeInfo.minTierCost.toLocaleString('ru-RU')} мон.`}
+                            : `Улучшить: ${formatCompact(upgradeInfo.minTierCost)} мон.`}
                       </span>
                     </button>
                   </div>

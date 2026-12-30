@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { soundEngine } from '../audio/soundEngine';
+import { formatCompact } from '../utils/format';
 import { STORAGE_KEY } from '../config/balance';
 import { getBranchDefinition, getItemDisplayName } from '../config/branches';
 import { SPARKLE_STYLES, getThemeDefinition } from '../config/themes';
@@ -306,10 +307,7 @@ export function applyThemeToDocument(themeId: ThemeId): void {
     'meta[name="apple-mobile-web-app-status-bar-style"]',
   );
   if (statusBarMeta) {
-    statusBarMeta.setAttribute(
-      'content',
-      theme.isDark ? 'black-translucent' : 'default',
-    );
+    statusBarMeta.setAttribute('content', 'default');
   }
 }
 
@@ -818,7 +816,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       soundEngine.playDiscovery();
       commitState(res.state);
       pushToast(
-        `Сундук монет: +${res.event.coinsAwarded.toLocaleString('ru-RU')} 🪙`,
+        `Сундук монет: +${formatCompact(res.event.coinsAwarded)} 🪙`,
         'gold',
       );
       return true;

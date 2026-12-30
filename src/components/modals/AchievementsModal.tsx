@@ -9,6 +9,7 @@ import {
   isAchievementCompleted,
 } from '../../engine/achievements';
 import { useGameStore } from '../../store/gameStore';
+import { formatCompact, formatScore } from '../../utils/format';
 import type { AchievementCategory, AchievementDefinition } from '../../types/game';
 
 const CATEGORIES: AchievementCategory[] = [
@@ -130,7 +131,7 @@ export const AchievementsModal: React.FC = () => {
             />
           </div>
           <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: 'var(--text-muted)' }}>
-            {Math.min(currentVal, ach.target).toLocaleString('ru-RU')} / {ach.target.toLocaleString('ru-RU')}
+            {formatScore(Math.min(currentVal, ach.target))} / {formatScore(ach.target)}
           </span>
         </div>
       </div>
@@ -155,8 +156,8 @@ export const AchievementsModal: React.FC = () => {
             <p className="text-[12px] font-semibold mt-1 flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
               <Trophy className="w-3.5 h-3.5" style={{ color: 'var(--accent-gold)' }} />
               <span>
-                {claimedCount} / {ACHIEVEMENTS.length} · Рекорд: {game.bestRecordScore.toLocaleString('ru-RU')}
-                {game.stats.maxCombo >= 2 ? ` · 🔥 ×${game.stats.maxCombo}` : ''}
+                {claimedCount} / {ACHIEVEMENTS.length} · Рекорд: {formatScore(game.bestRecordScore)}
+                {game.stats.maxCombo >= 2 ? ` · 🔥 ×${formatCompact(game.stats.maxCombo)}` : ''}
               </span>
             </p>
           </div>

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
+import { formatCompact, formatScore } from '../../utils/format';
 
 export const SettingsModal: React.FC = () => {
   const soundEnabled = useGameStore((s) => s.game.soundEnabled);
@@ -243,7 +244,7 @@ export const SettingsModal: React.FC = () => {
                 Абсолютный рекорд
               </div>
               <div className="text-[16px] font-extrabold tabular-nums">
-                {bestScore.toLocaleString('ru-RU')}
+                {formatScore(bestScore)}
               </div>
             </div>
             <div>
@@ -251,7 +252,7 @@ export const SettingsModal: React.FC = () => {
                 Всего слияний
               </div>
               <div className="text-[16px] font-extrabold tabular-nums">
-                {stats.totalMerges.toLocaleString('ru-RU')}
+                {formatCompact(stats.totalMerges)}
               </div>
             </div>
             <div>

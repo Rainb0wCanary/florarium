@@ -14,6 +14,7 @@ import {
 } from '../engine/grid';
 import { canMergeItems, findMatchingCellKeys } from '../engine/merge';
 import { useGameStore } from '../store/gameStore';
+import { formatCompact } from '../utils/format';
 import type { CellKey, EngineDirection, ItemInstance } from '../types/game';
 
 export interface DragVisualState {
@@ -91,7 +92,7 @@ const FloatingCellEffects: React.FC<{ cellSize: number; minRow: number; minCol: 
               )}
               {fx.coins !== undefined && fx.coins > 0 && (
                 <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/95 text-[11px] font-extrabold text-amber-600 shadow-sm">
-                  +{fx.coins}
+                  +{formatCompact(fx.coins)}
                   <Coins className="w-2.5 h-2.5" />
                 </span>
               )}

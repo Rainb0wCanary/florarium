@@ -2,12 +2,7 @@ import React, { memo, useEffect, useState } from 'react';
 import { Coins, Flame, Gem, Settings, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { getEffectiveComboWindowMs } from '../config/balance';
 import { useGameStore } from '../store/gameStore';
-
-function formatCompact(num: number): string {
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1).replace('.0', '')}М`;
-  if (num >= 10_000) return `${(num / 1_000).toFixed(1).replace('.0', '')}К`;
-  return num.toLocaleString('ru-RU');
-}
+import { formatCompact, formatScore } from '../utils/format';
 
 export const TopHud: React.FC = memo(() => {
   const coins = useGameStore((s) => s.game.coins);
@@ -122,7 +117,7 @@ export const TopHud: React.FC = memo(() => {
             style={{ color: 'var(--text-secondary)' }}
           >
             <Trophy className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-gold)' }} />
-            <span>Рекорд: {bestScore.toLocaleString('ru-RU')}</span>
+            <span>Рекорд: {formatScore(bestScore)}</span>
           </div>
         </div>
 
@@ -132,7 +127,7 @@ export const TopHud: React.FC = memo(() => {
               className="text-[16px] font-extrabold tabular-nums leading-none shrink-0"
               style={{ color: isAtBest ? 'var(--accent-gold)' : 'var(--accent-primary)' }}
             >
-              {currentScore.toLocaleString('ru-RU')}
+              {formatScore(currentScore)}
             </span>
 
             <div
