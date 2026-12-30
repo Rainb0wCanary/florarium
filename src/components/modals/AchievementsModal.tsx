@@ -42,6 +42,7 @@ export const AchievementsModal: React.FC = () => {
   const claimAchievement = useGameStore((s) => s.claimAchievement);
   const claimAllAchievements = useGameStore((s) => s.claimAllAchievements);
   const [filter, setFilter] = useState<AchievementFilter>('active');
+  const compactNumbers = game.compactNumbersEnabled ?? true;
 
   const { claimableList, claimableTotalDiamonds, claimedCount } = useMemo(() => {
     const claimable: AchievementDefinition[] = [];
@@ -141,7 +142,7 @@ export const AchievementsModal: React.FC = () => {
             />
           </div>
           <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: 'var(--text-muted)' }}>
-            {formatScore(Math.min(currentVal, ach.target))} / {formatScore(ach.target)}
+            {formatScore(Math.min(currentVal, ach.target), compactNumbers)} / {formatScore(ach.target, compactNumbers)}
           </span>
         </div>
       </div>
@@ -166,8 +167,8 @@ export const AchievementsModal: React.FC = () => {
             <p className="text-[12px] font-semibold mt-1 flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
               <Trophy className="w-3.5 h-3.5" style={{ color: 'var(--accent-gold)' }} />
               <span>
-                {claimedCount} / {ACHIEVEMENTS.length} · Рекорд: {formatScore(game.bestRecordScore)}
-                {game.stats.maxCombo >= 2 ? ` · 🔥 ×${formatCompact(game.stats.maxCombo)}` : ''}
+                {claimedCount} / {ACHIEVEMENTS.length} · Рекорд: {formatScore(game.bestRecordScore, compactNumbers)}
+                {game.stats.maxCombo >= 2 ? ` · 🔥 ×${formatCompact(game.stats.maxCombo, compactNumbers)}` : ''}
               </span>
             </p>
           </div>

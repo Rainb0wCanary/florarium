@@ -31,6 +31,7 @@ export const GlobalStatsModal: React.FC = () => {
   const profileKey = useGameStore((s) => s.profileKey);
   const cloudConfigured = useGameStore((s) => s.cloudConfigured);
   const isTestAccount = useGameStore((s) => Boolean(s.game.isTestAccount));
+  const compactNumbers = useGameStore((s) => s.game.compactNumbersEnabled ?? true);
   const pushToast = useGameStore((s) => s.pushToast);
 
   const [sort, setSort] = useState<LeaderboardSort>('score');
@@ -90,9 +91,9 @@ export const GlobalStatsModal: React.FC = () => {
     entry: { bestRecordScore: number; totalMerges: number; maxCombo: number },
     activeSort: LeaderboardSort,
   ) => {
-    if (activeSort === 'merges') return formatCompact(entry.totalMerges);
-    if (activeSort === 'combo') return `×${formatCompact(entry.maxCombo)}`;
-    return formatScore(entry.bestRecordScore);
+    if (activeSort === 'merges') return formatCompact(entry.totalMerges, compactNumbers);
+    if (activeSort === 'combo') return `×${formatCompact(entry.maxCombo, compactNumbers)}`;
+    return formatScore(entry.bestRecordScore, compactNumbers);
   };
 
   const renderRankBadge = (rank: number) => {
@@ -204,7 +205,7 @@ export const GlobalStatsModal: React.FC = () => {
                   <span>Садовников</span>
                 </div>
                 <div className="text-[18px] font-extrabold tabular-nums mt-0.5">
-                  {formatCompact(data.globalStats.totalPlayers)}
+                  {formatCompact(data.globalStats.totalPlayers, compactNumbers)}
                 </div>
               </div>
 
@@ -220,7 +221,7 @@ export const GlobalStatsModal: React.FC = () => {
                   <span>Слияний в мире</span>
                 </div>
                 <div className="text-[18px] font-extrabold tabular-nums mt-0.5">
-                  {formatCompact(data.globalStats.totalMerges)}
+                  {formatCompact(data.globalStats.totalMerges, compactNumbers)}
                 </div>
               </div>
 
@@ -236,7 +237,7 @@ export const GlobalStatsModal: React.FC = () => {
                   <span>Рекорд мира</span>
                 </div>
                 <div className="text-[18px] font-extrabold tabular-nums mt-0.5">
-                  {formatScore(data.globalStats.topRecordScore)}
+                  {formatScore(data.globalStats.topRecordScore, compactNumbers)}
                 </div>
               </div>
 
@@ -252,7 +253,7 @@ export const GlobalStatsModal: React.FC = () => {
                   <span>Макс. комбо / тир</span>
                 </div>
                 <div className="text-[16px] font-extrabold tabular-nums mt-0.5">
-                  ×{formatCompact(data.globalStats.topMaxCombo)} · T{data.globalStats.topMaxTier}
+                  ×{formatCompact(data.globalStats.topMaxCombo, compactNumbers)} · T{data.globalStats.topMaxTier}
                 </div>
               </div>
             </div>
@@ -426,7 +427,7 @@ export const GlobalStatsModal: React.FC = () => {
                         className="text-[11px] font-semibold tabular-nums"
                         style={{ color: 'var(--text-secondary)' }}
                       >
-                        Тир {entry.maxTier} · {entry.unlockedBranches} вет. · 🔥 ×{formatCompact(entry.maxCombo)}
+                        Тир {entry.maxTier} · {entry.unlockedBranches} вет. · 🔥 ×{formatCompact(entry.maxCombo, compactNumbers)}
                       </div>
                     </div>
                   </div>

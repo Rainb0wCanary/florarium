@@ -66,6 +66,7 @@ export const TopHud: React.FC = memo(() => {
   const bestScore = useGameStore((s) => s.game.bestRecordScore);
   const target = useGameStore((s) => s.game.previousRecordTarget);
   const soundEnabled = useGameStore((s) => s.game.soundEnabled);
+  const compactNumbers = useGameStore((s) => s.game.compactNumbersEnabled ?? true);
   const comboCount = useGameStore((s) => s.game.comboCount);
   const maxCombo = useGameStore((s) => s.game.stats.maxCombo);
   const lastMergeAt = useGameStore((s) => s.game.lastMergeAt);
@@ -142,7 +143,7 @@ export const TopHud: React.FC = memo(() => {
           >
             <Coins className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-gold)' }} />
             <span className="text-[14px] font-extrabold tabular-nums leading-none">
-              {formatCompact(coins)}
+              {formatCompact(coins, compactNumbers)}
             </span>
           </div>
 
@@ -152,7 +153,7 @@ export const TopHud: React.FC = memo(() => {
           >
             <Gem className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-secondary)' }} />
             <span className="text-[14px] font-extrabold tabular-nums leading-none">
-              {formatCompact(diamonds)}
+              {formatCompact(diamonds, compactNumbers)}
             </span>
           </div>
         </div>
@@ -206,7 +207,7 @@ export const TopHud: React.FC = memo(() => {
             style={{ color: 'var(--text-secondary)' }}
           >
             <Trophy className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-gold)' }} />
-            <span>Рекорд: {formatScore(bestScore)}</span>
+            <span>Рекорд: {formatScore(bestScore, compactNumbers)}</span>
           </div>
         </div>
 
@@ -216,7 +217,7 @@ export const TopHud: React.FC = memo(() => {
               className="text-[16px] font-extrabold tabular-nums leading-none shrink-0"
               style={{ color: isAtBest ? 'var(--accent-gold)' : 'var(--accent-primary)' }}
             >
-              {formatScore(currentScore)}
+              {formatScore(currentScore, compactNumbers)}
             </span>
 
             <div

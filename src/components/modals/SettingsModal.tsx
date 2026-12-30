@@ -4,6 +4,7 @@ import {
   CloudOff,
   Copy,
   Download,
+  Hash,
   KeyRound,
   RefreshCw,
   RotateCcw,
@@ -20,11 +21,13 @@ import { formatCompact, formatScore } from '../../utils/format';
 export const SettingsModal: React.FC = () => {
   const soundEnabled = useGameStore((s) => s.game.soundEnabled);
   const highlightPairsEnabled = useGameStore((s) => s.game.highlightPairsEnabled ?? true);
+  const compactNumbersEnabled = useGameStore((s) => s.game.compactNumbersEnabled ?? true);
   const boardEdgePadding = useGameStore((s) => s.game.boardEdgePadding ?? 24);
   const stats = useGameStore((s) => s.game.stats);
   const bestScore = useGameStore((s) => s.game.bestRecordScore);
   const toggleSound = useGameStore((s) => s.toggleSound);
   const toggleHighlightPairs = useGameStore((s) => s.toggleHighlightPairs);
+  const toggleCompactNumbers = useGameStore((s) => s.toggleCompactNumbers);
   const setBoardEdgePadding = useGameStore((s) => s.setBoardEdgePadding);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const getExportCode = useGameStore((s) => s.getExportCode);
@@ -199,6 +202,46 @@ export const SettingsModal: React.FC = () => {
             </span>
           </button>
 
+          {/* Compact numbers toggle */}
+          <button
+            type="button"
+            onClick={toggleCompactNumbers}
+            className="press-scale rounded-[20px] p-3.5 border flex items-center justify-between gap-2"
+            style={{ background: 'var(--cell-open-bg)', borderColor: 'var(--tray-border)' }}
+          >
+            <div className="flex items-center gap-2.5 min-w-0 text-left">
+              <Hash
+                className="w-5 h-5 shrink-0"
+                style={{
+                  color: compactNumbersEnabled
+                    ? 'var(--accent-secondary)'
+                    : 'var(--text-muted)',
+                }}
+              />
+              <div className="min-w-0">
+                <div className="text-[14px] font-extrabold leading-tight">
+                  Сокращать числа
+                </div>
+                <div className="text-[11px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {compactNumbersEnabled ? 'Кратко (32.5M, 24K)' : 'Полностью (32 500 000)'}
+                </div>
+              </div>
+            </div>
+            <span
+              className="text-[12px] font-extrabold px-2.5 py-1 rounded-full shrink-0"
+              style={{
+                background: compactNumbersEnabled
+                  ? 'var(--accent-primary-soft)'
+                  : 'var(--cell-locked-bg)',
+                color: compactNumbersEnabled
+                  ? 'var(--accent-primary)'
+                  : 'var(--text-muted)',
+              }}
+            >
+              {compactNumbersEnabled ? 'Кратко' : 'Полные'}
+            </span>
+          </button>
+
           {/* Board edge safe padding slider */}
           <div
             className="rounded-[20px] p-3.5 border flex flex-col gap-2"
@@ -244,7 +287,7 @@ export const SettingsModal: React.FC = () => {
                 Абсолютный рекорд
               </div>
               <div className="text-[16px] font-extrabold tabular-nums">
-                {formatScore(bestScore)}
+                {formatScore(bestScore, compactNumbersEnabled)}
               </div>
             </div>
             <div>
@@ -252,7 +295,7 @@ export const SettingsModal: React.FC = () => {
                 Всего слияний
               </div>
               <div className="text-[16px] font-extrabold tabular-nums">
-                {formatCompact(stats.totalMerges)}
+                {formatCompact(stats.totalMerges, compactNumbersEnabled)}
               </div>
             </div>
             <div>

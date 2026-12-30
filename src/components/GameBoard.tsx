@@ -45,6 +45,7 @@ const FloatingCellEffects: React.FC<{ cellSize: number; minRow: number; minCol: 
   padding,
 }) => {
   const floatingEffects = useGameStore((s) => s.floatingEffects);
+  const compactNumbers = useGameStore((s) => s.game.compactNumbersEnabled ?? true);
   if (floatingEffects.length === 0) return null;
 
   return (
@@ -92,7 +93,7 @@ const FloatingCellEffects: React.FC<{ cellSize: number; minRow: number; minCol: 
               )}
               {fx.coins !== undefined && fx.coins > 0 && (
                 <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/95 text-[11px] font-extrabold text-amber-600 shadow-sm">
-                  +{formatCompact(fx.coins)}
+                  +{formatCompact(fx.coins, compactNumbers)}
                   <Coins className="w-2.5 h-2.5" />
                 </span>
               )}

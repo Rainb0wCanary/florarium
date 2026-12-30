@@ -44,19 +44,23 @@ function formatWithSuffix(num: number, highPrecision: boolean): string {
  * Compact display for currencies, prices, and floating rewards.
  * Exact below 10 000; compact K/M/B/T/Qa/Qi... from 10 000 upward.
  */
-export function formatCompact(num: number): string {
+export function formatCompact(num: number, compact: boolean = true): string {
   if (!Number.isFinite(num)) return '0';
-  if (Math.abs(num) < 10_000) return Math.round(num).toLocaleString('ru-RU');
+  if (!compact || Math.abs(num) < 10_000) {
+    return Math.round(num).toLocaleString('ru-RU');
+  }
   return formatWithSuffix(num, Math.abs(num) >= 1_000_000);
 }
 
 /**
  * Score & achievement value display.
- * Exact integer with spaces below 1 000 000; compact M/B/T/Qa/Qi... from 1 000 000 upward.
+ * Exact integer with spaces below 1 000 000; compact M/B/T/Qa/Qi... from 1 000 000 upward (unless compact=false).
  */
-export function formatScore(num: number): string {
+export function formatScore(num: number, compact: boolean = true): string {
   if (!Number.isFinite(num)) return '0';
-  if (Math.abs(num) < 1_000_000) return Math.round(num).toLocaleString('ru-RU');
+  if (!compact || Math.abs(num) < 1_000_000) {
+    return Math.round(num).toLocaleString('ru-RU');
+  }
   return formatWithSuffix(num, true);
 }
 

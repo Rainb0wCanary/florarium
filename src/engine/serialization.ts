@@ -83,6 +83,7 @@ export function createInitialState(): GameState {
     },
     soundEnabled: true,
     highlightPairsEnabled: true,
+    compactNumbersEnabled: true,
     boardEdgePadding: 24,
     nextIdCounter: 1,
   };
@@ -582,6 +583,10 @@ export function migrateSaveData(raw: unknown): GameState | null {
     highlightPairsEnabled:
       typeof raw.highlightPairsEnabled === 'boolean'
         ? raw.highlightPairsEnabled
+        : true,
+    compactNumbersEnabled:
+      typeof raw.compactNumbersEnabled === 'boolean'
+        ? raw.compactNumbersEnabled
         : true,
     boardEdgePadding: Math.min(
       48,

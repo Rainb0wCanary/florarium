@@ -95,9 +95,9 @@ export const DeleteConfirmModal: React.FC = () => {
               />
               <p className="text-[12.5px] font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
                 Удаление сбросит текущую шкалу рекорда (
-                <strong>{formatScore(game.currentRecordScore)}</strong> очк.) до 0.
+                <strong>{formatScore(game.currentRecordScore, game.compactNumbersEnabled ?? true)}</strong> очк.) до 0.
                 Абсолютный рекорд (
-                <strong>{formatScore(game.bestRecordScore)}</strong>) сохранится.
+                <strong>{formatScore(game.bestRecordScore, game.compactNumbersEnabled ?? true)}</strong>) сохранится.
               </p>
             </div>
 

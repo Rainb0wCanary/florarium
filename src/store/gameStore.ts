@@ -146,6 +146,7 @@ export interface GameStore {
   ) => void;
   toggleSound: () => void;
   toggleHighlightPairs: () => void;
+  toggleCompactNumbers: () => void;
   setBoardEdgePadding: (px: number) => void;
 
   // Game actions
@@ -563,6 +564,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       schedulePersistState(next);
     },
 
+    toggleCompactNumbers: () => {
+      soundEngine.unlock();
+      const next = {
+        ...get().game,
+        compactNumbersEnabled: !(get().game.compactNumbersEnabled ?? true),
+      };
+      soundEngine.playTap();
+      set({ game: next });
+      schedulePersistState(next);
+    },
+
     setBoardEdgePadding: (px) => {
       const clamped = Math.min(48, Math.max(8, Math.round(px)));
       if (get().game.boardEdgePadding === clamped) return;
@@ -835,7 +847,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       soundEngine.playDiscovery();
       commitState(res.state);
       pushToast(
-        `Сундук монет: +${formatCompact(res.event.coinsAwarded)} 🪙`,
+        `Сундук монет: +${formatCompact(res.event.coinsAwarded, res.state.compactNumbersEnabled ?? true)} 🪙`,
         'gold',
       );
       return true;

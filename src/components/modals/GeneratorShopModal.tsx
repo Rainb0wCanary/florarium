@@ -68,6 +68,7 @@ export const GeneratorShopModal: React.FC = () => {
   const storeGeneratorToShelf = useGameStore((s) => s.storeGeneratorToShelf);
   const deployGeneratorFromShelf = useGameStore((s) => s.deployGeneratorFromShelf);
   const isDark = getThemeDefinition(game.cosmetics.activeThemeId).isDark;
+  const compactNumbers = game.compactNumbersEnabled ?? true;
 
   const activeTab = useGameStore((s) => s.shopTab);
   const setActiveTab = useGameStore((s) => s.setShopTab);
@@ -134,7 +135,7 @@ export const GeneratorShopModal: React.FC = () => {
             <p className="text-[12px] font-semibold mt-1" style={{ color: 'var(--text-secondary)' }}>
               {activeTab === 'generators'
                 ? `Новый генератор дарит +${BONUS_CELLS_PER_GENERATOR} клетки и +${GENERATOR_PURCHASE_BONUS_DIAMONDS} 💎`
-                : `У вас ${formatCompact(game.diamonds)} 💎 — тратьте на усиления и бонусы`}
+                : `У вас ${formatCompact(game.diamonds, compactNumbers)} 💎 — тратьте на усиления и бонусы`}
             </p>
           </div>
           <button
@@ -475,7 +476,7 @@ export const GeneratorShopModal: React.FC = () => {
                     Сундук монет
                   </h4>
                   <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                    Мгновенно +{formatCompact(coinChestReward)} монет
+                    Мгновенно +{formatCompact(coinChestReward, compactNumbers)} монет
                   </p>
                 </div>
               </div>
@@ -528,7 +529,7 @@ export const GeneratorShopModal: React.FC = () => {
                 style={{ background: 'var(--accent-primary)' }}
               >
                 <Gem className="w-3.5 h-3.5" />
-                <span className="tabular-nums">{formatCompact(highSpawnCost)}</span>
+                <span className="tabular-nums">{formatCompact(highSpawnCost, compactNumbers)}</span>
               </button>
             </div>
 
@@ -568,7 +569,7 @@ export const GeneratorShopModal: React.FC = () => {
                 style={{ background: 'var(--accent-secondary)' }}
               >
                 <Gem className="w-3.5 h-3.5" />
-                <span className="tabular-nums">{formatCompact(blessUpgradeCost)}</span>
+                <span className="tabular-nums">{formatCompact(blessUpgradeCost, compactNumbers)}</span>
               </button>
             </div>
           </div>
@@ -610,7 +611,7 @@ export const GeneratorShopModal: React.FC = () => {
               style={{ background: 'var(--accent-secondary)' }}
             >
               <Coins className="w-3.5 h-3.5" />
-              <span className="tabular-nums">{formatCompact(exchangeCost)}</span>
+              <span className="tabular-nums">{formatCompact(exchangeCost, compactNumbers)}</span>
             </button>
           </div>
 
@@ -731,7 +732,7 @@ export const GeneratorShopModal: React.FC = () => {
                       style={{ background: branch.palette.primary }}
                     >
                       <Coins className="w-3.5 h-3.5" />
-                      <span className="tabular-nums">{formatCompact(status.cost)}</span>
+                      <span className="tabular-nums">{formatCompact(status.cost, compactNumbers)}</span>
                     </button>
                   )}
 
@@ -814,7 +815,7 @@ export const GeneratorShopModal: React.FC = () => {
                       </div>
                       <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-secondary)' }}>
                         {upgradeInfo.critCost !== null
-                          ? `Улучшить: ${formatCompact(upgradeInfo.critCost)} мон.`
+                          ? `Улучшить: ${formatCompact(upgradeInfo.critCost, compactNumbers)} мон.`
                           : 'Максимум'}
                       </span>
                     </button>
@@ -846,7 +847,7 @@ export const GeneratorShopModal: React.FC = () => {
                           ? 'Максимум'
                           : !upgradeInfo.minTierUnlockedByProgress
                             ? `Нужен тир ${upgradeInfo.minTierRequiredHighest}`
-                            : `Улучшить: ${formatCompact(upgradeInfo.minTierCost)} мон.`}
+                            : `Улучшить: ${formatCompact(upgradeInfo.minTierCost, compactNumbers)} мон.`}
                       </span>
                     </button>
                   </div>

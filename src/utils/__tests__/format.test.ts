@@ -25,5 +25,7 @@ describe('number formatting', () => {
     expect(formatScore(1_000_000)).toBe('1M');
     expect(formatScore(676_190_613)).toBe('676.2M');
     expect(formatScore(170_782_670_684)).toBe('170.8B');
+    expect(formatCompact(32_460_000, false)).toBe((32_460_000).toLocaleString('ru-RU'));
+    expect(formatScore(170_782_670_684, false)).toBe((170_782_670_684).toLocaleString('ru-RU'));
   });
 });

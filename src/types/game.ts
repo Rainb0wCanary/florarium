@@ -154,6 +154,7 @@ export interface GameState {
   cosmetics: CosmeticState;
   soundEnabled: boolean;
   highlightPairsEnabled: boolean;
+  compactNumbersEnabled?: boolean;
   boardEdgePadding: number;
   nextIdCounter: number;
   isTestAccount?: boolean;
