@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Award, BookOpen, Palette, Sparkles } from 'lucide-react';
+import { Award, BookOpen, Flower2, Palette } from 'lucide-react';
 import { getClaimableAchievementCount } from '../engine/achievements';
 import {
   getGeneratorUnlockStatus,
@@ -28,7 +28,7 @@ export const BottomNav: React.FC = memo(() => {
     {
       id: 'shop',
       label: 'Генераторы',
-      icon: Sparkles,
+      icon: Flower2,
       badge: canBuyNextGen,
     },
     {

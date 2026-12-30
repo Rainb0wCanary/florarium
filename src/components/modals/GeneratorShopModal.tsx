@@ -39,10 +39,12 @@ import {
   getMinTierForLevel,
 } from '../../config/balance';
 import {
+  BASE_BRANCHES,
   getBranchByIndex,
   getBranchTrait,
   getBranchYieldMultiplier,
 } from '../../config/branches';
+import type { BaseBranchId } from '../../types/game';
 import { getThemeDefinition } from '../../config/themes';
 import {
   getCurrentBlessUpgradeCost,
@@ -75,6 +77,8 @@ export const GeneratorShopModal: React.FC = () => {
 
   const activeTab = useGameStore((s) => s.shopTab);
   const setActiveTab = useGameStore((s) => s.setShopTab);
+  const [genFilter, setGenFilter] = useState<'all' | 'board' | 'shelf' | 'base' | 'rare'>('all');
+  const [familyFilter, setFamilyFilter] = useState<'all' | BaseBranchId>('all');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -124,6 +128,22 @@ export const GeneratorShopModal: React.FC = () => {
   const nextIdx = getNextAvailableBranchIndex(game);
   const showUpTo = Math.max(7, nextIdx + 1);
   const branchIndices = Array.from({ length: showUpTo + 1 }, (_, i) => i);
+  const onBoardCount = game.generators.length;
+  const onShelfCount = (game.storedGenerators ?? []).length;
+
+  const filteredBranchIndices = branchIndices.filter((idx) => {
+    const branch = getBranchByIndex(idx);
+    if (familyFilter !== 'all' && branch.family !== familyFilter) return false;
+    if (genFilter === 'board') {
+      return game.generators.some((g) => g.branchId === branch.id);
+    }
+    if (genFilter === 'shelf') {
+      return (game.storedGenerators ?? []).some((g) => g.branchId === branch.id);
+    }
+    if (genFilter === 'base') return idx <= 7;
+    if (genFilter === 'rare') return idx >= 8;
+    return true;
+  });
 
   return (
     <div
@@ -582,7 +602,75 @@ export const GeneratorShopModal: React.FC = () => {
             </div>
           </div>
         ) : (
+        <>
+          {/* Generator view & branch filters */}
+          <div className="px-4 pt-2 pb-1 flex flex-col gap-1.5 shrink-0 border-b" style={{ borderColor: 'var(--tray-border)' }}>
+            <div className="h-scroll flex items-center gap-1.5 py-0.5">
+              {(
+                [
+                  ['all', 'Все'],
+                  ['board', `На поле (${onBoardCount})`],
+                  ['shelf', `На складе (${onShelfCount})`],
+                  ['base', 'Основные'],
+                  ['rare', 'Редкие'],
+                ] as const
+              ).map(([id, label]) => {
+                const active = genFilter === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setGenFilter(id)}
+                    className="press-scale shrink-0 rounded-full px-3 py-1 text-[11.5px] font-extrabold border transition-colors"
+                    style={{
+                      background: active ? 'var(--accent-primary)' : 'var(--cell-open-bg)',
+                      borderColor: active ? 'var(--accent-primary)' : 'var(--tray-border)',
+                      color: active ? '#fff' : 'var(--text-primary)',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="h-scroll flex items-center gap-1.5 pb-1">
+              <button
+                type="button"
+                onClick={() => setFamilyFilter('all')}
+                className="press-scale shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors"
+                style={{
+                  background: familyFilter === 'all' ? 'var(--accent-secondary)' : 'var(--card-inner-bg)',
+                  borderColor: familyFilter === 'all' ? 'var(--accent-secondary)' : 'var(--tray-border)',
+                  color: familyFilter === 'all' ? '#fff' : 'var(--text-secondary)',
+                }}
+              >
+                Все ветки
+              </button>
+              {BASE_BRANCHES.map((b) => {
+                const active = familyFilter === b.family;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setFamilyFilter(active ? 'all' : b.family)}
+                    className="press-scale shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors"
+                    style={{
+                      background: active ? b.palette.primary : 'var(--card-inner-bg)',
+                      borderColor: active ? b.palette.primary : b.palette.border,
+                      color: active ? '#fff' : isDark ? b.palette.secondary : b.palette.text,
+                    }}
+                  >
+                    {b.shortName}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
         <div className="sheet-scroll flex-1 p-4 flex flex-col gap-3">
+          {genFilter === 'all' && familyFilter === 'all' && (
+          <>
           {/* Coin-to-Diamond exchange card */}
           <div
             className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
@@ -662,8 +750,25 @@ export const GeneratorShopModal: React.FC = () => {
               <span className="tabular-nums">{DIAMOND_TO_COINS_COST}</span>
             </button>
           </div>
+          </>
+          )}
 
-          {branchIndices.map((idx) => {
+          {filteredBranchIndices.length === 0 ? (
+            <div
+              className="rounded-2xl p-6 text-center text-[13px] font-bold border"
+              style={{
+                background: 'var(--cell-open-bg)',
+                borderColor: 'var(--tray-border)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              {genFilter === 'shelf'
+                ? 'На складе пока нет генераторов'
+                : genFilter === 'rare'
+                  ? 'Редкие генераторы откроются после 12-го тира Леса'
+                  : 'Нет генераторов по выбранному фильтру'}
+            </div>
+          ) : filteredBranchIndices.map((idx) => {
             const branch = getBranchByIndex(idx);
             const trait = getBranchTrait(branch.id);
             const yieldBonusPct = Math.round(
@@ -904,7 +1009,7 @@ export const GeneratorShopModal: React.FC = () => {
             );
           })}
 
-          {nextIdx <= 7 && (
+          {genFilter === 'all' && familyFilter === 'all' && nextIdx <= 7 && (
             <p
               className="text-center text-[11.5px] font-semibold px-3 py-1"
               style={{ color: 'var(--text-muted)' }}
@@ -913,6 +1018,7 @@ export const GeneratorShopModal: React.FC = () => {
             </p>
           )}
         </div>
+        </>
         )}
       </section>
     </div>
