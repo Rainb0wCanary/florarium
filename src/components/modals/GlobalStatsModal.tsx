@@ -30,7 +30,6 @@ export const GlobalStatsModal: React.FC = () => {
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const profileKey = useGameStore((s) => s.profileKey);
   const cloudConfigured = useGameStore((s) => s.cloudConfigured);
-  const isTestAccount = useGameStore((s) => Boolean(s.game.isTestAccount));
   const compactNumbers = useGameStore((s) => s.game.compactNumbersEnabled ?? true);
   const pushToast = useGameStore((s) => s.pushToast);
 
@@ -140,7 +139,8 @@ export const GlobalStatsModal: React.FC = () => {
     );
   };
 
-  const selfExcluded = isTestAccount || Boolean(data?.self?.excluded);
+  const selfExcluded = Boolean(data?.self?.excluded);
+  const isHugeFullScore = (val: number) => !compactNumbers && Math.abs(val) >= 1_000_000_000;
 
   return (
     <div
@@ -194,65 +194,77 @@ export const GlobalStatsModal: React.FC = () => {
           {data?.globalStats && (
             <div className="grid grid-cols-2 gap-2">
               <div
-                className="rounded-2xl p-3 border"
+                className="rounded-2xl p-3 border min-w-0 overflow-hidden"
                 style={{ background: 'var(--cell-open-bg)', borderColor: 'var(--tray-border)' }}
               >
                 <div
                   className="flex items-center gap-1 text-[11px] font-bold"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  <Users className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
-                  <span>Садовников</span>
+                  <Users className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                  <span className="truncate">Садовников</span>
                 </div>
-                <div className="text-[18px] font-extrabold tabular-nums mt-0.5">
+                <div className="text-[18px] font-extrabold tabular-nums mt-0.5 truncate">
                   {formatCompact(data.globalStats.totalPlayers, compactNumbers)}
                 </div>
               </div>
 
               <div
-                className="rounded-2xl p-3 border"
+                className="rounded-2xl p-3 border min-w-0 overflow-hidden"
                 style={{ background: 'var(--cell-open-bg)', borderColor: 'var(--tray-border)' }}
               >
                 <div
                   className="flex items-center gap-1 text-[11px] font-bold"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent-secondary)' }} />
-                  <span>Слияний в мире</span>
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-secondary)' }} />
+                  <span className="truncate">Слияний в мире</span>
                 </div>
-                <div className="text-[18px] font-extrabold tabular-nums mt-0.5">
+                <div
+                  className={`${
+                    isHugeFullScore(data.globalStats.totalMerges)
+                      ? 'text-[12.5px] leading-snug break-all'
+                      : 'text-[18px] truncate'
+                  } font-extrabold tabular-nums mt-0.5`}
+                >
                   {formatCompact(data.globalStats.totalMerges, compactNumbers)}
                 </div>
               </div>
 
               <div
-                className="rounded-2xl p-3 border"
+                className="rounded-2xl p-3 border min-w-0 overflow-hidden"
                 style={{ background: 'var(--cell-open-bg)', borderColor: 'var(--tray-border)' }}
               >
                 <div
                   className="flex items-center gap-1 text-[11px] font-bold"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  <Trophy className="w-3.5 h-3.5" style={{ color: 'var(--accent-gold)' }} />
-                  <span>Рекорд мира</span>
+                  <Trophy className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-gold)' }} />
+                  <span className="truncate">Рекорд мира</span>
                 </div>
-                <div className="text-[18px] font-extrabold tabular-nums mt-0.5">
+                <div
+                  className={`${
+                    isHugeFullScore(data.globalStats.topRecordScore)
+                      ? 'text-[12px] leading-snug break-all'
+                      : 'text-[18px] truncate'
+                  } font-extrabold tabular-nums mt-0.5`}
+                >
                   {formatScore(data.globalStats.topRecordScore, compactNumbers)}
                 </div>
               </div>
 
               <div
-                className="rounded-2xl p-3 border"
+                className="rounded-2xl p-3 border min-w-0 overflow-hidden"
                 style={{ background: 'var(--cell-open-bg)', borderColor: 'var(--tray-border)' }}
               >
                 <div
                   className="flex items-center gap-1 text-[11px] font-bold"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  <Flame className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
-                  <span>Макс. комбо / тир</span>
+                  <Flame className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                  <span className="truncate">Макс. комбо / тир</span>
                 </div>
-                <div className="text-[16px] font-extrabold tabular-nums mt-0.5">
+                <div className="text-[16px] font-extrabold tabular-nums mt-0.5 truncate">
                   ×{formatCompact(data.globalStats.topMaxCombo, compactNumbers)} · T{data.globalStats.topMaxTier}
                 </div>
               </div>
@@ -432,9 +444,15 @@ export const GlobalStatsModal: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0">
+                  <div className="text-right shrink-0 max-w-[52%]">
                     <div
-                      className="text-[14px] font-extrabold tabular-nums"
+                      className={`${
+                        !compactNumbers &&
+                        ((sort === 'score' && entry.bestRecordScore >= 1_000_000_000) ||
+                          (sort === 'merges' && entry.totalMerges >= 1_000_000_000))
+                          ? 'text-[11px] leading-tight'
+                          : 'text-[14px]'
+                      } font-extrabold tabular-nums break-all`}
                       style={{
                         color:
                           entry.rank === 1

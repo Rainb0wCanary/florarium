@@ -282,19 +282,25 @@ export const SettingsModal: React.FC = () => {
             className="rounded-[20px] p-3.5 border grid grid-cols-2 gap-3"
             style={{ background: 'var(--cell-open-bg)', borderColor: 'var(--tray-border)' }}
           >
-            <div>
+            <div className="min-w-0 overflow-hidden">
               <div className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
                 Абсолютный рекорд
               </div>
-              <div className="text-[16px] font-extrabold tabular-nums">
+              <div
+                className={`${
+                  !compactNumbersEnabled && bestScore >= 1_000_000_000
+                    ? 'text-[12px] leading-snug break-all'
+                    : 'text-[16px] truncate'
+                } font-extrabold tabular-nums`}
+              >
                 {formatScore(bestScore, compactNumbersEnabled)}
               </div>
             </div>
-            <div>
+            <div className="min-w-0 overflow-hidden">
               <div className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
                 Всего слияний
               </div>
-              <div className="text-[16px] font-extrabold tabular-nums">
+              <div className="text-[16px] font-extrabold tabular-nums truncate">
                 {formatCompact(stats.totalMerges, compactNumbersEnabled)}
               </div>
             </div>

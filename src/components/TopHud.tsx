@@ -203,18 +203,22 @@ export const TopHud: React.FC = memo(() => {
           </span>
 
           <div
-            className="flex items-center gap-1 text-[12px] font-bold tabular-nums leading-none shrink-0"
+            className={`flex items-center gap-1 font-bold tabular-nums leading-none min-w-0 truncate ${
+              !compactNumbers && bestScore >= 1_000_000_000 ? 'text-[10px]' : 'text-[12px]'
+            }`}
             style={{ color: 'var(--text-secondary)' }}
           >
             <Trophy className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-gold)' }} />
-            <span>Рекорд: {formatScore(bestScore, compactNumbers)}</span>
+            <span className="truncate">Рекорд: {formatScore(bestScore, compactNumbers)}</span>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2 h-[22px] mt-1 mb-1.5 whitespace-nowrap">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className="text-[16px] font-extrabold tabular-nums leading-none shrink-0"
+              className={`font-extrabold tabular-nums leading-none truncate ${
+                !compactNumbers && currentScore >= 1_000_000_000 ? 'text-[12.5px]' : 'text-[16px]'
+              }`}
               style={{ color: isAtBest ? 'var(--accent-gold)' : 'var(--accent-primary)' }}
             >
               {formatScore(currentScore, compactNumbers)}
