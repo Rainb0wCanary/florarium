@@ -5,6 +5,7 @@ import {
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
 } from '../config/balance';
+import { BASE_BRANCHES } from '../config/branches';
 import type {
   AchievementCategory,
   AchievementDefinition,
@@ -69,6 +70,29 @@ export function getAchievementCurrentValue(
       return Object.values(state.highestTierByBranch).filter(
         (tier) => tier > ITEMS_PER_RANK,
       ).length;
+    case 'active_days':
+      return state.stats.activeDays?.length ?? 0;
+    case 'day_streak':
+      return Math.max(
+        state.stats.maxDayStreak ?? 0,
+        state.stats.currentDayStreak ?? 0,
+      );
+    case 'all_branches_tier': {
+      let minTier = Infinity;
+      for (const b of BASE_BRANCHES) {
+        const t = state.highestTierByBranch[b.id] ?? 0;
+        if (t < minTier) minTier = t;
+      }
+      return Number.isFinite(minTier) ? minTier : 0;
+    }
+    case 'boosters_used':
+      return state.stats.timedBoostersUsed ?? 0;
+    case 'crit_spawns':
+      return state.stats.totalCritSpawns ?? 0;
+    case 'pocket_merges':
+      return state.stats.pocketMerges ?? 0;
+    case 'lifetime_coins':
+      return Math.max(state.stats.totalCoinsEarned ?? 0, state.coins);
   }
 }
 

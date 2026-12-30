@@ -92,9 +92,16 @@ export function moveBoardItemToPocket(
       cellKey,
       now,
     );
+    const finalState: GameState = {
+      ...outcome.state,
+      stats: {
+        ...outcome.state.stats,
+        pocketMerges: (outcome.state.stats.pocketMerges ?? 0) + 1,
+      },
+    };
     return {
       ok: true,
-      state: outcome.state,
+      state: finalState,
       event: {
         action: 'merge',
         slotIndex,
@@ -170,9 +177,16 @@ export function movePocketItemToBoard(
       targetCellKey,
       now,
     );
+    const finalState: GameState = {
+      ...outcome.state,
+      stats: {
+        ...outcome.state.stats,
+        pocketMerges: (outcome.state.stats.pocketMerges ?? 0) + 1,
+      },
+    };
     return {
       ok: true,
-      state: outcome.state,
+      state: finalState,
       event: {
         action: 'merge',
         slotIndex,

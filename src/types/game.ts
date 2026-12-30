@@ -119,6 +119,14 @@ export interface GameStats {
   totalDeletions: number;
   diamondShopPurchases: number;
   diamondExchangesCount?: number;
+  activeDays?: string[];
+  lastActiveDay?: string;
+  currentDayStreak?: number;
+  maxDayStreak?: number;
+  timedBoostersUsed?: number;
+  totalCritSpawns?: number;
+  pocketMerges?: number;
+  totalCoinsEarned?: number;
 }
 
 export interface GameState {
@@ -163,7 +171,14 @@ export type AchievementCategory =
   | 'cell_buyer'
   | 'stylist'
   | 'diamond_patron'
-  | 'prestige_master';
+  | 'prestige_master'
+  | 'active_days'
+  | 'day_streak'
+  | 'all_branches_tier'
+  | 'boosters_used'
+  | 'crit_spawns'
+  | 'pocket_merges'
+  | 'lifetime_coins';
 
 export interface AchievementReward {
   diamonds: number;

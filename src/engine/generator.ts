@@ -220,6 +220,17 @@ export function activateGenerator(
     });
   }
 
+  const critCount = spawned.filter((s) => s.isCrit).length;
+  if (critCount > 0) {
+    workingState = {
+      ...workingState,
+      stats: {
+        ...workingState.stats,
+        totalCritSpawns: (workingState.stats.totalCritSpawns ?? 0) + critCount,
+      },
+    };
+  }
+
   return {
     ok: true,
     state: workingState,

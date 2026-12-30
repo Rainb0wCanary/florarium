@@ -347,6 +347,7 @@ export function buyTimedBooster(
       stats: {
         ...state.stats,
         diamondShopPurchases: state.stats.diamondShopPurchases + 1,
+        timedBoostersUsed: (state.stats.timedBoostersUsed ?? 0) + 1,
       },
     },
     event: {

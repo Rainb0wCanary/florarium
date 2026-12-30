@@ -233,6 +233,28 @@ export function applyMergeOutcome(
   const newBest = nextRecordScore > baseState.bestRecordScore;
   const bestRecordScore = Math.max(baseState.bestRecordScore, nextRecordScore);
 
+  // Track unique active calendar days & daily play streak
+  const dayDate = new Date(now);
+  const todayKey = `${dayDate.getUTCFullYear()}-${String(dayDate.getUTCMonth() + 1).padStart(2, '0')}-${String(dayDate.getUTCDate()).padStart(2, '0')}`;
+  const prevDays = baseState.stats.activeDays ?? [];
+  const prevLastDay = baseState.stats.lastActiveDay;
+  let nextDays = prevDays;
+  let nextStreak = baseState.stats.currentDayStreak ?? (prevDays.length > 0 ? 1 : 0);
+  if (prevLastDay !== todayKey) {
+    if (!prevDays.includes(todayKey)) {
+      nextDays = [...prevDays.slice(-399), todayKey];
+    }
+    if (prevLastDay) {
+      const prevMs = Date.parse(`${prevLastDay}T00:00:00Z`);
+      const todayMs = Date.parse(`${todayKey}T00:00:00Z`);
+      const diffDays = Math.round((todayMs - prevMs) / 86_400_000);
+      nextStreak = diffDays === 1 ? Math.max(1, nextStreak) + 1 : 1;
+    } else {
+      nextStreak = 1;
+    }
+  }
+  const nextMaxStreak = Math.max(baseState.stats.maxDayStreak ?? 0, nextStreak);
+
   const updated: GameState = {
     ...baseState,
     items: nextItems,
@@ -247,6 +269,11 @@ export function applyMergeOutcome(
       ...baseState.stats,
       totalMerges: baseState.stats.totalMerges + 1,
       maxCombo: Math.max(baseState.stats.maxCombo, comboCount),
+      totalCoinsEarned: (baseState.stats.totalCoinsEarned ?? 0) + coinsEarned,
+      activeDays: nextDays,
+      lastActiveDay: todayKey,
+      currentDayStreak: nextStreak,
+      maxDayStreak: nextMaxStreak,
     },
   };
 

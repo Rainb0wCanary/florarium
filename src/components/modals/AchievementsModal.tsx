@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Check, Gem, Sparkles, Trophy, X } from 'lucide-react';
 import {
   ACHIEVEMENTS,
@@ -13,6 +13,13 @@ import { formatCompact, formatScore } from '../../utils/format';
 import type { AchievementCategory, AchievementDefinition } from '../../types/game';
 
 const CATEGORIES: AchievementCategory[] = [
+  'active_days',
+  'day_streak',
+  'all_branches_tier',
+  'boosters_used',
+  'crit_spawns',
+  'pocket_merges',
+  'lifetime_coins',
   'discoverer',
   'collector',
   'architect',
@@ -27,11 +34,14 @@ const CATEGORIES: AchievementCategory[] = [
   'prestige_master',
 ];
 
+type AchievementFilter = 'active' | 'all' | 'claimed';
+
 export const AchievementsModal: React.FC = () => {
   const game = useGameStore((s) => s.game);
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const claimAchievement = useGameStore((s) => s.claimAchievement);
   const claimAllAchievements = useGameStore((s) => s.claimAllAchievements);
+  const [filter, setFilter] = useState<AchievementFilter>('active');
 
   const { claimableList, claimableTotalDiamonds, claimedCount } = useMemo(() => {
     const claimable: AchievementDefinition[] = [];
@@ -172,6 +182,34 @@ export const AchievementsModal: React.FC = () => {
           </button>
         </div>
 
+        {/* Filter bar */}
+        <div className="grid grid-cols-3 gap-1.5 px-4 pt-3 pb-1 shrink-0">
+          {(
+            [
+              ['active', `В процессе (${ACHIEVEMENTS.length - claimedCount})`],
+              ['all', `Все (${ACHIEVEMENTS.length})`],
+              ['claimed', `Получено (${claimedCount})`],
+            ] as const
+          ).map(([id, label]) => {
+            const active = filter === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setFilter(id)}
+                className="press-scale rounded-xl py-1.5 px-2 text-[11.5px] font-extrabold border transition-colors truncate"
+                style={{
+                  background: active ? 'var(--accent-primary)' : 'var(--cell-open-bg)',
+                  borderColor: active ? 'var(--accent-primary)' : 'var(--tray-border)',
+                  color: active ? '#fff' : 'var(--text-primary)',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="sheet-scroll flex-1 p-4 flex flex-col gap-4">
           {/* Ready-to-claim achievements pinned to the very top */}
           {claimableList.length > 0 && (
@@ -204,14 +242,18 @@ export const AchievementsModal: React.FC = () => {
             </div>
           )}
 
-          {/* Remaining achievements grouped by category (in-progress first, claimed at bottom) */}
+          {/* Remaining achievements grouped by category */}
           {CATEGORIES.map((category) => {
             const currentVal = getAchievementCurrentValue(game, category);
-            const list = ACHIEVEMENTS.filter(
-              (a) =>
-                a.category === category &&
-                !(isAchievementCompleted(game, a) && !game.claimedAchievements[a.id]),
-            ).sort((a, b) => {
+            const list = ACHIEVEMENTS.filter((a) => {
+              if (a.category !== category) return false;
+              const isClaimed = Boolean(game.claimedAchievements[a.id]);
+              const isClaimable = isAchievementCompleted(game, a) && !isClaimed;
+              if (isClaimable && filter !== 'claimed') return false;
+              if (filter === 'active') return !isClaimed;
+              if (filter === 'claimed') return isClaimed;
+              return true;
+            }).sort((a, b) => {
               const aClaimed = game.claimedAchievements[a.id] ? 1 : 0;
               const bClaimed = game.claimedAchievements[b.id] ? 1 : 0;
               if (aClaimed !== bClaimed) return aClaimed - bClaimed;

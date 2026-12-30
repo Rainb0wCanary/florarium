@@ -503,6 +503,26 @@ export function migrateSaveData(raw: unknown): GameState | null {
       totalDeletions: num(rawStats.totalDeletions, 0),
       diamondShopPurchases: num(rawStats.diamondShopPurchases, 0),
       diamondExchangesCount: num(rawStats.diamondExchangesCount, 0),
+      activeDays: Array.isArray(rawStats.activeDays)
+        ? Array.from(
+            new Set(
+              rawStats.activeDays.filter(
+                (d): d is string =>
+                  typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d),
+              ),
+            ),
+          ).slice(-400)
+        : [],
+      ...(typeof rawStats.lastActiveDay === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(rawStats.lastActiveDay)
+        ? { lastActiveDay: rawStats.lastActiveDay }
+        : {}),
+      currentDayStreak: Math.min(400, Math.floor(num(rawStats.currentDayStreak, 0))),
+      maxDayStreak: Math.min(400, Math.floor(num(rawStats.maxDayStreak, 0))),
+      timedBoostersUsed: Math.floor(num(rawStats.timedBoostersUsed, 0)),
+      totalCritSpawns: Math.floor(num(rawStats.totalCritSpawns, 0)),
+      pocketMerges: Math.floor(num(rawStats.pocketMerges, 0)),
+      totalCoinsEarned: num(rawStats.totalCoinsEarned, 0),
     },
     diamondUpgrades: {
       coinBoostLevel: Math.max(

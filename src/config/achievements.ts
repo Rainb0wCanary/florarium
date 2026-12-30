@@ -1,6 +1,6 @@
-import type { AchievementDefinition } from '../types/game';
+import type { AchievementCategory, AchievementDefinition } from '../types/game';
 
-export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
+const RAW_ACHIEVEMENTS: AchievementDefinition[] = [
   // Первооткрыватель
   {
     id: 'discoverer_0',
@@ -1521,10 +1521,339 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Доведите 8 веток до ранга Престиж (тир 13+)',
     target: 8,
     stage: 4,
-    totalStages: 4,
+    totalStages: 6,
     reward: { diamonds: 130 },
   },
+  {
+    id: 'prestige_master_5',
+    category: 'prestige_master',
+    title: 'Орден Реликвий',
+    description: 'Доведите 10 веток до ранга Престиж (тир 13+)',
+    target: 10,
+    stage: 5,
+    totalStages: 6,
+    reward: { diamonds: 180 },
+  },
+  {
+    id: 'prestige_master_6',
+    category: 'prestige_master',
+    title: 'Бессмертный гербарий',
+    description: 'Доведите 12 веток до ранга Престиж (тир 13+)',
+    target: 12,
+    stage: 6,
+    totalStages: 6,
+    reward: { diamonds: 250 },
+  },
+
+  // Дополнительные ступени коллекционера (редкие генераторы 10..12)
+  {
+    id: 'collector_6',
+    category: 'collector',
+    title: 'Редкий коллекционер II',
+    description: 'Откройте 10 генераторов разных веток',
+    target: 10,
+    stage: 9,
+    totalStages: 11,
+    reward: { diamonds: 55 },
+  },
+  {
+    id: 'collector_7',
+    category: 'collector',
+    title: 'Редкий коллекционер III',
+    description: 'Откройте 11 генераторов разных веток',
+    target: 11,
+    stage: 10,
+    totalStages: 11,
+    reward: { diamonds: 75 },
+  },
+  {
+    id: 'collector_8',
+    category: 'collector',
+    title: 'Властелин генераторов',
+    description: 'Откройте 12 генераторов разных веток',
+    target: 12,
+    stage: 11,
+    totalStages: 11,
+    reward: { diamonds: 110 },
+  },
+
+  // Дополнительные ступени Чистой игры (до квадриллионов)
+  {
+    id: 'pure_play_26',
+    category: 'pure_play',
+    title: 'Квадриллионный рассвет',
+    description: 'Наберите 1Qa очков на шкале рекорда без удаления',
+    target: 1_000_000_000_000_000,
+    stage: 27,
+    totalStages: 30,
+    reward: { diamonds: 260 },
+  },
+  {
+    id: 'pure_play_27',
+    category: 'pure_play',
+    title: 'Предел звёзд I',
+    description: 'Наберите 2.5Qa очков на шкале рекорда без удаления',
+    target: 2_500_000_000_000_000,
+    stage: 28,
+    totalStages: 30,
+    reward: { diamonds: 300 },
+  },
+  {
+    id: 'pure_play_28',
+    category: 'pure_play',
+    title: 'Предел звёзд II',
+    description: 'Наберите 5Qa очков на шкале рекорда без удаления',
+    target: 5_000_000_000_000_000,
+    stage: 29,
+    totalStages: 30,
+    reward: { diamonds: 350 },
+  },
+  {
+    id: 'pure_play_29',
+    category: 'pure_play',
+    title: 'Венец мироздания',
+    description: 'Наберите 8Qa очков на шкале рекорда без удаления',
+    target: 8_000_000_000_000_000,
+    stage: 30,
+    totalStages: 30,
+    reward: { diamonds: 450 },
+  },
+
+  // Промежуточные ступени Мастера слияний для более плотной прогрессии
+  {
+    id: 'merge_master_5b',
+    category: 'merge_master',
+    title: 'Мастер слияний VII-бис',
+    description: 'Совершите 7 500 объединений предметов',
+    target: 7500,
+    stage: 1,
+    totalStages: 1,
+    reward: { diamonds: 35 },
+  },
+  {
+    id: 'merge_master_6b',
+    category: 'merge_master',
+    title: 'Мастер слияний VIII-бис',
+    description: 'Совершите 15 000 объединений предметов',
+    target: 15000,
+    stage: 1,
+    totalStages: 1,
+    reward: { diamonds: 50 },
+  },
+  {
+    id: 'merge_master_7b',
+    category: 'merge_master',
+    title: 'Старший магистр слияний',
+    description: 'Совершите 35 000 объединений предметов',
+    target: 35000,
+    stage: 1,
+    totalStages: 1,
+    reward: { diamonds: 70 },
+  },
+  {
+    id: 'merge_master_8b',
+    category: 'merge_master',
+    title: 'Верховный алхимик',
+    description: 'Совершите 75 000 объединений предметов',
+    target: 75000,
+    stage: 1,
+    totalStages: 1,
+    reward: { diamonds: 90 },
+  },
+  {
+    id: 'merge_master_9b',
+    category: 'merge_master',
+    title: 'Повелитель синтеза',
+    description: 'Совершите 150 000 объединений предметов',
+    target: 150000,
+    stage: 1,
+    totalStages: 1,
+    reward: { diamonds: 115 },
+  },
+
+  // Хранитель календаря (уникальные дни в игре — нельзя ускорить за 1 день!)
+  ...[
+    [2, 'Второй рассвет', 8],
+    [3, 'Тёплая привычка', 12],
+    [5, 'Садовая неделя I', 18],
+    [7, 'Неделя в саду', 30],
+    [10, 'Декада цветения', 40],
+    [14, 'Две недели гармонии', 60],
+    [21, 'Три недели покоя', 90],
+    [30, 'Месяц Флорариума', 150],
+  ].map(([target, title, diamonds], idx, arr) => ({
+    id: `active_days_${idx + 1}`,
+    category: 'active_days' as AchievementCategory,
+    title: String(title),
+    description: `Заходите и играйте в ${target} разных календарных дней`,
+    target: Number(target),
+    stage: idx + 1,
+    totalStages: arr.length,
+    reward: { diamonds: Number(diamonds) },
+  })),
+
+  // Непрерывный цвет (дни подряд без пропусков)
+  ...[
+    [2, 'Два дня подряд', 10],
+    [3, 'Три дня подряд', 15],
+    [5, 'Пять дней подряд', 25],
+    [7, 'Идеальная неделя', 45],
+    [14, 'Неугасимый сад', 85],
+    [30, 'Месяц без пропусков', 180],
+  ].map(([target, title, diamonds], idx, arr) => ({
+    id: `day_streak_${idx + 1}`,
+    category: 'day_streak' as AchievementCategory,
+    title: String(title),
+    description: `Играйте ${target} дней подряд без перерывов`,
+    target: Number(target),
+    stage: idx + 1,
+    totalStages: arr.length,
+    reward: { diamonds: Number(diamonds) },
+  })),
+
+  // Гармония всех веток (все 8 базовых веток до единого тира)
+  ...[
+    [4, 'Гармония сада I', 15],
+    [6, 'Гармония сада II', 25],
+    [8, 'Гармония сада III', 40],
+    [10, 'Гармония сада IV', 60],
+    [12, 'Полный букет', 90],
+    [15, 'Всеобщий Престиж', 130],
+    [18, 'Великий ботаник', 180],
+    [24, 'Совершенный Флорариум', 280],
+  ].map(([target, title, diamonds], idx, arr) => ({
+    id: `all_branches_tier_${idx + 1}`,
+    category: 'all_branches_tier' as AchievementCategory,
+    title: String(title),
+    description: `Доведите все 8 основных веток минимум до ${target}-го тира`,
+    target: Number(target),
+    stage: idx + 1,
+    totalStages: arr.length,
+    reward: { diamonds: Number(diamonds) },
+  })),
+
+  // Алхимик бустеров (активации 5-минутных бустеров)
+  ...[
+    [1, 'Первое зелье', 6],
+    [3, 'Алхимик бустеров II', 10],
+    [5, 'Алхимик бустеров III', 15],
+    [10, 'Алхимик бустеров IV', 22],
+    [20, 'Алхимик бустеров V', 32],
+    [35, 'Мастер эликсиров I', 45],
+    [50, 'Мастер эликсиров II', 65],
+    [75, 'Мастер эликсиров III', 90],
+    [100, 'Верховный алхимик зелий', 120],
+    [150, 'Повелитель бустеров', 170],
+  ].map(([target, title, diamonds], idx, arr) => ({
+    id: `boosters_used_${idx + 1}`,
+    category: 'boosters_used' as AchievementCategory,
+    title: String(title),
+    description: `Активируйте временные 5-минутные бустеры ${target} раз`,
+    target: Number(target),
+    stage: idx + 1,
+    totalStages: arr.length,
+    reward: { diamonds: Number(diamonds) },
+  })),
+
+  // Ловец критов (крит-спавны генераторов)
+  ...[
+    [10, 'Искра удачи I', 5],
+    [25, 'Искра удачи II', 8],
+    [60, 'Искра удачи III', 12],
+    [150, 'Ловец критов I', 18],
+    [350, 'Ловец критов II', 26],
+    [750, 'Ловец критов III', 38],
+    [1500, 'Мастер критов I', 55],
+    [3000, 'Мастер критов II', 75],
+    [6000, 'Любимец фортуны', 105],
+    [12000, 'Властитель критов', 145],
+    [25000, 'Абсолютная удача', 200],
+  ].map(([target, title, diamonds], idx, arr) => ({
+    id: `crit_spawns_${idx + 1}`,
+    category: 'crit_spawns' as AchievementCategory,
+    title: String(title),
+    description: `Получите ${Number(target).toLocaleString('ru-RU')} крит-спавнов из генераторов`,
+    target: Number(target),
+    stage: idx + 1,
+    totalStages: arr.length,
+    reward: { diamonds: Number(diamonds) },
+  })),
+
+  // Мастер Резерва (слияния через слоты Резерва)
+  ...[
+    [1, 'Первый ход из Резерва', 5],
+    [5, 'Тактик Резерва I', 9],
+    [15, 'Тактик Резерва II', 15],
+    [40, 'Тактик Резерва III', 22],
+    [100, 'Мастер Резерва I', 35],
+    [250, 'Мастер Резерва II', 55],
+    [500, 'Стратег сада', 85],
+    [1000, 'Гроссмейстер Резерва', 130],
+  ].map(([target, title, diamonds], idx, arr) => ({
+    id: `pocket_merges_${idx + 1}`,
+    category: 'pocket_merges' as AchievementCategory,
+    title: String(title),
+    description: `Выполните ${Number(target).toLocaleString('ru-RU')} слияний с участием Резерва`,
+    target: Number(target),
+    stage: idx + 1,
+    totalStages: arr.length,
+    reward: { diamonds: Number(diamonds) },
+  })),
+
+  // Золотой фонд (суммарно заработанные монеты)
+  ...[
+    [1_000, 'Первая тысяча', 4],
+    [10_000, 'Золотой фонд II', 7],
+    [50_000, 'Золотой фонд III', 11],
+    [250_000, 'Золотой фонд IV', 16],
+    [1_000_000, 'Миллионер сада', 24],
+    [10_000_000, 'Золотой фонд VI', 34],
+    [100_000_000, 'Золотой фонд VII', 48],
+    [1_000_000_000, 'Миллиардер сада', 65],
+    [10_000_000_000, 'Магнат флоры I', 85],
+    [100_000_000_000, 'Магнат флоры II', 110],
+    [1_000_000_000_000, 'Триллионер сада', 140],
+    [10_000_000_000_000, 'Золотой император I', 175],
+    [100_000_000_000_000, 'Золотой император II', 220],
+    [1_000_000_000_000_000, 'Сокровищница вечности', 280],
+  ].map(([target, title, diamonds], idx, arr) => ({
+    id: `lifetime_coins_${idx + 1}`,
+    category: 'lifetime_coins' as AchievementCategory,
+    title: String(title),
+    description: `Заработайте суммарно ${Number(target) >= 1_000_000_000_000_000 ? '1Qa' : Number(target) >= 1_000_000_000_000 ? `${Number(target) / 1_000_000_000_000}T` : Number(target) >= 1_000_000_000 ? `${Number(target) / 1_000_000_000}B` : Number(target) >= 1_000_000 ? `${Number(target) / 1_000_000}M` : `${Number(target) / 1_000}K`} монет`,
+    target: Number(target),
+    stage: idx + 1,
+    totalStages: arr.length,
+    reward: { diamonds: Number(diamonds) },
+  })),
 ];
+
+// Normalize stages & totalStages per category (sorted strictly by target ascending)
+function buildNormalizedAchievements(
+  raw: AchievementDefinition[],
+): readonly AchievementDefinition[] {
+  const byCat = new Map<AchievementCategory, AchievementDefinition[]>();
+  const order: AchievementCategory[] = [];
+  for (const item of raw) {
+    if (!byCat.has(item.category)) {
+      byCat.set(item.category, []);
+      order.push(item.category);
+    }
+    byCat.get(item.category)!.push(item);
+  }
+  const result: AchievementDefinition[] = [];
+  for (const cat of order) {
+    const list = byCat.get(cat)!.sort((a, b) => a.target - b.target);
+    const total = list.length;
+    list.forEach((ach, idx) => {
+      result.push({ ...ach, stage: idx + 1, totalStages: total });
+    });
+  }
+  return result;
+}
+
+export const ACHIEVEMENTS: readonly AchievementDefinition[] =
+  buildNormalizedAchievements(RAW_ACHIEVEMENTS);
 
 export const ACHIEVEMENT_CATEGORY_LABELS: Record<string, string> = {
   discoverer: 'Первооткрыватель',
@@ -1539,4 +1868,11 @@ export const ACHIEVEMENT_CATEGORY_LABELS: Record<string, string> = {
   stylist: 'Стилист',
   diamond_patron: 'Алмазный меценат',
   prestige_master: 'Владыка Престижа',
+  active_days: 'Хранитель календаря',
+  day_streak: 'Непрерывный цвет',
+  all_branches_tier: 'Гармония всех веток',
+  boosters_used: 'Алхимик бустеров',
+  crit_spawns: 'Ловец критов',
+  pocket_merges: 'Мастер Резерва',
+  lifetime_coins: 'Золотой фонд',
 };
