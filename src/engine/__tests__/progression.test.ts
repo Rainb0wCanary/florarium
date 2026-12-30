@@ -5,6 +5,7 @@ import {
   DIAMOND_COIN_CHEST_COST,
   DIAMOND_EXCHANGE_AMOUNT,
   DIAMOND_HIGH_SPAWN_MAX_TIER,
+  DIAMOND_TO_COINS_COST,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
   TIMED_BOOSTERS,
@@ -14,6 +15,7 @@ import {
   getCoinChestReward,
   getDiamondBlessUpgradeCost,
   getDiamondExchangeCost,
+  getDiamondToCoinsReward,
   getDiscoveryDiamonds,
   getMergeCoins,
   getMergeScore,
@@ -371,10 +373,14 @@ describe('achievements, pockets, and save serialization', () => {
     const diamondsBack = Math.floor(chestCoins / exchangeCost) * DIAMOND_EXCHANGE_AMOUNT;
     expect(diamondsBack).toBeLessThan(DIAMOND_COIN_CHEST_COST);
 
-    // 4. Diamond exchange cost escalates with each exchange
+    // 4. Diamond exchange cost escalates with each exchange & direct 💎->🪙 is strictly unfavorable
     expect(getDiamondExchangeCost(8, 18, 10)).toBeGreaterThan(
       getDiamondExchangeCost(8, 18, 0),
     );
+    const directCoins = getDiamondToCoinsReward(8, 18);
+    const directBackDiamonds =
+      Math.floor(directCoins / exchangeCost) * DIAMOND_EXCHANGE_AMOUNT;
+    expect(directBackDiamonds).toBeLessThan(DIAMOND_TO_COINS_COST);
   });
 
   it('supports 5-minute timed boosters: all 3 simultaneously, no stacking, applies effects, and clamps spoofed expiry', () => {

@@ -18,6 +18,7 @@ import {
   deletePocketItem,
   deployStoredGenerator,
   exchangeCoinsForDiamonds,
+  exchangeDiamondsForCoins,
   type DiamondUpgradeKind,
   executeBoardInteraction,
   executeDirectionalSwipe,
@@ -159,6 +160,7 @@ export interface GameStore {
   confirmDelete: () => void;
   buyNewGenerator: (branchIndex: number) => boolean;
   exchangeDiamonds: () => boolean;
+  exchangeDiamondsToCoins: () => boolean;
   purchaseDiamondUpgrade: (kind: DiamondUpgradeKind) => boolean;
   purchaseCoinChest: () => boolean;
   purchaseHighSpawn: () => boolean;
@@ -811,6 +813,24 @@ export const useGameStore = create<GameStore>((set, get) => {
       soundEngine.playDiscovery();
       commitState(res.state);
       pushToast(`Обмен: +${res.event.diamondsGained} 💎`, 'gold');
+      return true;
+    },
+
+    exchangeDiamondsToCoins: () => {
+      soundEngine.unlock();
+      const res = exchangeDiamondsForCoins(get().game);
+      if (!res.ok || !res.event) {
+        if (res.reason === 'NOT_ENOUGH_DIAMONDS') {
+          pushToast('Недостаточно алмазов для обмена', 'info');
+        }
+        return false;
+      }
+      soundEngine.playDiscovery();
+      commitState(res.state);
+      pushToast(
+        `Обмен: +${formatCompact(res.event.coinsGained, res.state.compactNumbersEnabled ?? true)} 🪙`,
+        'gold',
+      );
       return true;
     },
 

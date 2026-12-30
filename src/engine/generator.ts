@@ -2,6 +2,7 @@ import {
   BONUS_CELLS_PER_GENERATOR,
   CRIT_CHANCE_LEVELS,
   DIAMOND_EXCHANGE_AMOUNT,
+  DIAMOND_TO_COINS_COST,
   GENERATOR_PURCHASE_BONUS_DIAMONDS,
   MIN_TIER_LEVELS,
   TIMED_BOOSTER_CRIT_BONUS,
@@ -10,6 +11,7 @@ import {
   getCritUpgradeCost,
   getDiamondCritBonus,
   getDiamondExchangeCost,
+  getDiamondToCoinsReward,
   getGeneratorCost,
   getGeneratorUnlockTierReq,
   getMinTierForLevel,
@@ -535,6 +537,35 @@ export function exchangeCoinsForDiamonds(
     event: {
       coinsSpent: cost,
       diamondsGained: DIAMOND_EXCHANGE_AMOUNT,
+    },
+  };
+}
+
+export function exchangeDiamondsForCoins(
+  state: GameState,
+): EngineResult<{ diamondsSpent: number; coinsGained: number }> {
+  const cost = DIAMOND_TO_COINS_COST;
+  if (state.diamonds < cost) {
+    return { ok: false, reason: 'NOT_ENOUGH_DIAMONDS', state };
+  }
+  const coinsGained = getDiamondToCoinsReward(
+    state.unlockedBranchIndices.length,
+    state.stats.purchasedCellsCount,
+  );
+  return {
+    ok: true,
+    state: {
+      ...state,
+      diamonds: state.diamonds - cost,
+      coins: state.coins + coinsGained,
+      stats: {
+        ...state.stats,
+        totalCoinsEarned: (state.stats.totalCoinsEarned ?? 0) + coinsGained,
+      },
+    },
+    event: {
+      diamondsSpent: cost,
+      coinsGained,
     },
   };
 }

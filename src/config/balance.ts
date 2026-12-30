@@ -163,6 +163,7 @@ export const POCKET_UNLOCK_COSTS: readonly number[] = [10, 25, 65, 130];
 
 export const GENERATOR_PURCHASE_BONUS_DIAMONDS = 5;
 export const DIAMOND_EXCHANGE_AMOUNT = 5;
+export const DIAMOND_TO_COINS_COST = 10;
 
 export function getPocketUnlockCost(slotIndex: number): number {
   return POCKET_UNLOCK_COSTS[slotIndex] ?? 25 + (slotIndex - 1) * 20;
@@ -238,9 +239,9 @@ export function getMergeCoins(
   const coinBoost = getDiamondCoinBoostMultiplier(coinBoostLevel);
   const timedMult = coinsBoosterActive ? 2 : 1;
   return Math.max(
-    2,
+    3,
     Math.round(
-      2.0 * Math.pow(1.42, Math.max(0, newTier - 1)) * comboMult * coinBoost * timedMult,
+      4.0 * Math.pow(1.52, Math.max(0, newTier - 1)) * comboMult * coinBoost * timedMult,
     ),
   );
 }
@@ -294,6 +295,15 @@ export function getDiamondExchangeCost(
   return Math.round(base * Math.pow(1.18, Math.min(ex, 80)) + ex * 150);
 }
 
+/** Unfavorable direct exchange: spend DIAMOND_TO_COINS_COST (10) diamonds for coins (strictly below reverse rate) */
+export function getDiamondToCoinsReward(
+  unlockedBranchesCount: number,
+  purchasedCellsCount: number,
+): number {
+  const base = getBaseDiamondExchangeCost(unlockedBranchesCount, purchasedCellsCount);
+  return Math.max(450, Math.round(base * 0.9));
+}
+
 export function getGeneratorUnlockTierReq(branchIndex: number): number {
   if (branchIndex <= 0) return 0;
   return Math.min(12, 5 + branchIndex);
@@ -306,7 +316,7 @@ export function getGeneratorCost(branchIndex: number): number {
   if (branchIndex < BASE_GENERATOR_COSTS.length) {
     return BASE_GENERATOR_COSTS[branchIndex];
   }
-  return Math.round(650000 * Math.pow(3.0, branchIndex - 7));
+  return Math.round(650000 * Math.pow(1.85, branchIndex - 7));
 }
 
 export function getCritChanceForLevel(critLevel: number): number {
@@ -320,12 +330,20 @@ export function getMinTierForLevel(minTierLevel: number): number {
 }
 
 export function getCritUpgradeCost(branchIndex: number, nextLevel: number): number {
-  const base = 150 * Math.pow(2.0, Math.max(0, branchIndex));
+  const idx = Math.max(0, branchIndex);
+  const base =
+    idx <= 7
+      ? 150 * Math.pow(2.0, idx)
+      : 150 * Math.pow(2.0, 7) * Math.pow(1.35, idx - 7);
   return Math.round(base * Math.pow(2.4, Math.max(0, nextLevel - 1)));
 }
 
 export function getMinTierUpgradeCost(branchIndex: number, nextLevel: number): number {
-  const base = 400 * Math.pow(2.2, Math.max(0, branchIndex));
+  const idx = Math.max(0, branchIndex);
+  const base =
+    idx <= 7
+      ? 400 * Math.pow(2.2, idx)
+      : 400 * Math.pow(2.2, 7) * Math.pow(1.35, idx - 7);
   return Math.round(base * Math.pow(3.2, Math.max(0, nextLevel - 1)));
 }
 

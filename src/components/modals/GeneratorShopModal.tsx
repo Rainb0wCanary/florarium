@@ -28,11 +28,13 @@ import {
   DIAMOND_CRIT_BOOST_COSTS,
   DIAMOND_CRIT_BOOST_STEP,
   DIAMOND_EXCHANGE_AMOUNT,
+  DIAMOND_TO_COINS_COST,
   GENERATOR_PURCHASE_BONUS_DIAMONDS,
   TIMED_BOOSTERS,
   getCoinChestReward,
   getCritChanceForLevel,
   getDiamondExchangeCost,
+  getDiamondToCoinsReward,
   getEffectiveComboWindowMs,
   getMinTierForLevel,
 } from '../../config/balance';
@@ -58,6 +60,7 @@ export const GeneratorShopModal: React.FC = () => {
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const buyNewGenerator = useGameStore((s) => s.buyNewGenerator);
   const exchangeDiamonds = useGameStore((s) => s.exchangeDiamonds);
+  const exchangeDiamondsToCoins = useGameStore((s) => s.exchangeDiamondsToCoins);
   const purchaseDiamondUpgrade = useGameStore((s) => s.purchaseDiamondUpgrade);
   const purchaseCoinChest = useGameStore((s) => s.purchaseCoinChest);
   const purchaseHighSpawn = useGameStore((s) => s.purchaseHighSpawn);
@@ -98,6 +101,11 @@ export const GeneratorShopModal: React.FC = () => {
     game.stats.diamondExchangesCount ?? 0,
   );
   const canExchange = game.coins >= exchangeCost;
+  const diamondToCoinsReward = getDiamondToCoinsReward(
+    game.unlockedBranchIndices.length,
+    game.stats.purchasedCellsCount,
+  );
+  const canExchangeToCoins = game.diamonds >= DIAMOND_TO_COINS_COST;
 
   const coinChestReward = getCoinChestReward(
     game.unlockedBranchIndices.length,
@@ -612,6 +620,46 @@ export const GeneratorShopModal: React.FC = () => {
             >
               <Coins className="w-3.5 h-3.5" />
               <span className="tabular-nums">{formatCompact(exchangeCost, compactNumbers)}</span>
+            </button>
+          </div>
+
+          {/* Direct Diamond-to-Coin exchange card (unfavorable emergency rate) */}
+          <div
+            className="rounded-[22px] p-3.5 border flex items-center justify-between gap-3"
+            style={{
+              background: 'var(--cell-open-bg)',
+              borderColor: 'var(--tray-border)',
+            }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border"
+                style={{
+                  background: 'var(--card-inner-bg)',
+                  borderColor: 'var(--tray-border)',
+                }}
+              >
+                <Coins className="w-5 h-5" style={{ color: 'var(--accent-gold)' }} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-[14px] font-extrabold leading-tight">
+                  Обмен алмазов на монеты
+                </h3>
+                <p className="text-[11.5px] font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  Получить +{formatCompact(diamondToCoinsReward, compactNumbers)} 🪙 (экстренный курс)
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={!canExchangeToCoins}
+              onClick={exchangeDiamondsToCoins}
+              className="press-scale shrink-0 rounded-2xl px-3 py-2 text-[12.5px] font-extrabold text-white flex items-center gap-1 disabled:opacity-40"
+              style={{ background: 'var(--accent-gold)' }}
+            >
+              <Gem className="w-3.5 h-3.5" />
+              <span className="tabular-nums">{DIAMOND_TO_COINS_COST}</span>
             </button>
           </div>
 
