@@ -14,6 +14,7 @@ import { TopHud } from './components/TopHud';
 import { AchievementsModal } from './components/modals/AchievementsModal';
 import { CollectionModal } from './components/modals/CollectionModal';
 import { GeneratorShopModal } from './components/modals/GeneratorShopModal';
+import { GlobalStatsModal } from './components/modals/GlobalStatsModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { ThemesModal } from './components/modals/ThemesModal';
 import { useGameStore } from './store/gameStore';
@@ -518,6 +519,7 @@ export function App() {
       {activeModal === 'achievements' && <AchievementsModal />}
       {activeModal === 'themes' && <ThemesModal />}
       {activeModal === 'settings' && <SettingsModal />}
+      {activeModal === 'global_stats' && <GlobalStatsModal />}
     </div>
   );
 }

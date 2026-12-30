@@ -546,6 +546,7 @@ export function migrateSaveData(raw: unknown): GameState | null {
       Math.max(8, Math.round(num(raw.boardEdgePadding, 24))),
     ),
     nextIdCounter: Math.max(1, num(raw.nextIdCounter, 1), maxExistingId + 1),
+    ...(raw.isTestAccount === true ? { isTestAccount: true } : {}),
   };
 }
 

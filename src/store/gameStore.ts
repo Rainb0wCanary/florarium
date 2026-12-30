@@ -84,6 +84,7 @@ export type ModalType =
   | 'achievements'
   | 'themes'
   | 'settings'
+  | 'global_stats'
   | null;
 
 export interface ToastMessage {

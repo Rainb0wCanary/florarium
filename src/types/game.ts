@@ -146,6 +146,7 @@ export interface GameState {
   highlightPairsEnabled: boolean;
   boardEdgePadding: number;
   nextIdCounter: number;
+  isTestAccount?: boolean;
 }
 
 export type AchievementCategory =

@@ -114,6 +114,9 @@ async function callRpc<T>(
   if (errMsg.includes("STALE_SAVE")) {
     return { ok: false, code: "STALE_SAVE", status: 409 };
   }
+  if (errMsg.includes("PROFILE_NOT_FOUND")) {
+    return { ok: false, code: "PROFILE_NOT_FOUND", status: 404 };
+  }
   if (
     errMsg.includes("INVALID_PROFILE_KEY") ||
     errMsg.includes("INVALID_SAVE_PAYLOAD") ||
@@ -167,13 +170,21 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (action !== "load" && action !== "upsert" && action !== "rotate") {
+  if (
+    action !== "load" &&
+    action !== "upsert" &&
+    action !== "rotate" &&
+    action !== "leaderboard" &&
+    action !== "set_name"
+  ) {
     return jsonResponse({ error: "INVALID_ACTION" }, 400, origin);
   }
 
   const ipHash = await hashClientIp(req);
   const rlBucket =
-    action === "load" ? `load_ip:${ipHash}` : `write_ip:${ipHash}`;
+    action === "load" || action === "leaderboard"
+      ? `load_ip:${ipHash}`
+      : `write_ip:${ipHash}`;
   const rlRes = await callRpc<boolean>("check_and_bump_rate_limit", {
     p_bucket: rlBucket,
     p_window_seconds: 60,
@@ -185,6 +196,45 @@ Deno.serve(async (req: Request) => {
   }
   if (!rlRes.data) {
     return jsonResponse({ error: "RATE_LIMIT_EXCEEDED" }, 429, origin);
+  }
+
+  if (action === "leaderboard") {
+    const profileKey =
+      typeof body.profileKey === "string" && body.profileKey.trim().length > 0
+        ? normalizeKey(body.profileKey)
+        : null;
+    const sort =
+      body.sort === "merges" || body.sort === "combo" ? body.sort : "score";
+    const limit =
+      typeof body.limit === "number" && Number.isInteger(body.limit)
+        ? Math.min(50, Math.max(1, body.limit))
+        : 20;
+    const res = await callRpc<unknown>("get_global_stats_and_leaderboard", {
+      p_profile_key: profileKey,
+      p_sort: sort,
+      p_limit: limit,
+    });
+    if (!res.ok) {
+      return jsonResponse({ error: res.code }, res.status, origin);
+    }
+    return jsonResponse({ data: res.data }, 200, origin);
+  }
+
+  if (action === "set_name") {
+    const profileKey = normalizeKey(body.profileKey);
+    if (!profileKey) {
+      return jsonResponse({ error: "INVALID_PROFILE_KEY" }, 400, origin);
+    }
+    const displayName =
+      typeof body.displayName === "string" ? body.displayName.slice(0, 32) : "";
+    const res = await callRpc<unknown>("set_player_display_name", {
+      p_profile_key: profileKey,
+      p_display_name: displayName,
+    });
+    if (!res.ok) {
+      return jsonResponse({ error: res.code }, res.status, origin);
+    }
+    return jsonResponse({ data: res.data }, 200, origin);
   }
 
   if (action === "load") {

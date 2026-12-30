@@ -303,6 +303,136 @@ export async function rotateProfileKeyInCloud(
   }
 }
 
+export type LeaderboardSort = 'score' | 'merges' | 'combo';
+
+export interface GlobalStatsSummary {
+  totalPlayers: number;
+  totalMerges: number;
+  topRecordScore: number;
+  topMaxCombo: number;
+  topMaxTier: number;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  name: string;
+  publicTag: string;
+  hasCustomName: boolean;
+  bestRecordScore: number;
+  totalMerges: number;
+  maxCombo: number;
+  maxTier: number;
+  unlockedBranches: number;
+  isSelf: boolean;
+}
+
+export interface LeaderboardSelfInfo {
+  rank: number | null;
+  name: string;
+  displayName: string | null;
+  publicTag: string;
+  bestRecordScore: number;
+  totalMerges: number;
+  maxCombo: number;
+  maxTier: number;
+  unlockedBranches: number;
+  excluded: boolean;
+}
+
+export interface GlobalLeaderboardPayload {
+  globalStats: GlobalStatsSummary;
+  leaderboard: LeaderboardEntry[];
+  self: LeaderboardSelfInfo | null;
+}
+
+export async function fetchGlobalLeaderboard(
+  profileKey: string | null,
+  sort: LeaderboardSort = 'score',
+  limit: number = 20,
+  config: CloudConfig | null = getCloudConfig(),
+  fetchFn: typeof fetch = fetch,
+): Promise<CloudResult<GlobalLeaderboardPayload>> {
+  if (!config) return { ok: false, reason: 'NOT_CONFIGURED' };
+  const normalized = profileKey ? normalizeProfileKey(profileKey) : null;
+  try {
+    const res = await fetchFn(getEdgeFunctionUrl(config), {
+      method: 'POST',
+      headers: buildHeaders(config),
+      body: JSON.stringify({
+        action: 'leaderboard',
+        profileKey: normalized && isValidProfileKey(normalized) ? normalized : null,
+        sort,
+        limit,
+      }),
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        reason: 'HTTP_ERROR',
+        message: formatHttpError(res.status),
+      };
+    }
+    const payload = (await res.json()) as { data?: GlobalLeaderboardPayload };
+    if (!payload?.data?.globalStats) {
+      return {
+        ok: false,
+        reason: 'INVALID_DATA',
+        message: 'Некорректный ответ сервера',
+      };
+    }
+    return { ok: true, data: payload.data };
+  } catch {
+    return { ok: false, reason: 'OFFLINE', message: 'Нет соединения с сервером' };
+  }
+}
+
+export async function updatePlayerDisplayName(
+  profileKey: string,
+  displayName: string,
+  config: CloudConfig | null = getCloudConfig(),
+  fetchFn: typeof fetch = fetch,
+): Promise<CloudResult<{ displayName: string | null; publicTag: string }>> {
+  if (!config) return { ok: false, reason: 'NOT_CONFIGURED' };
+  const normalized = normalizeProfileKey(profileKey);
+  if (!isValidProfileKey(normalized)) {
+    return { ok: false, reason: 'INVALID_KEY', message: 'Неверный формат ключа профиля' };
+  }
+  try {
+    const res = await fetchFn(getEdgeFunctionUrl(config), {
+      method: 'POST',
+      headers: buildHeaders(config),
+      body: JSON.stringify({
+        action: 'set_name',
+        profileKey: normalized,
+        displayName: displayName.trim().slice(0, 20),
+      }),
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        reason: 'HTTP_ERROR',
+        message:
+          res.status === 404
+            ? 'Сначала синхронизируйте сохранение в облаке'
+            : formatHttpError(res.status),
+      };
+    }
+    const payload = (await res.json()) as {
+      data?: { displayName: string | null; publicTag: string };
+    };
+    if (!payload?.data) {
+      return {
+        ok: false,
+        reason: 'INVALID_DATA',
+        message: 'Некорректный ответ сервера',
+      };
+    }
+    return { ok: true, data: payload.data };
+  } catch {
+    return { ok: false, reason: 'OFFLINE', message: 'Нет соединения с сервером' };
+  }
+}
+
 export function chooseNewerState(
   localState: GameState,
   localUpdatedAt: number,

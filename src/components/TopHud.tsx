@@ -4,6 +4,7 @@ import {
   Coins,
   Flame,
   Gem,
+  Globe,
   Layers,
   Settings,
   Sparkles,
@@ -156,7 +157,16 @@ export const TopHud: React.FC = memo(() => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveModal('global_stats')}
+            className="glass-panel press-scale hover-bright w-9 h-9 rounded-full flex items-center justify-center"
+            aria-label="Глобальная статистика и рейтинг"
+          >
+            <Globe className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+          </button>
+
           <button
             type="button"
             onClick={toggleSound}
