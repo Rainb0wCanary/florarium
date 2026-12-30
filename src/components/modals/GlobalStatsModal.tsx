@@ -149,7 +149,7 @@ export const GlobalStatsModal: React.FC = () => {
     >
       <section
         onClick={(e) => e.stopPropagation()}
-        className="glass-strong animate-sheet-in w-full max-w-[460px] max-h-[84dvh] rounded-t-[32px] flex flex-col overflow-hidden"
+        className="glass-strong animate-sheet-in w-full max-w-[460px] h-[84dvh] rounded-t-[32px] flex flex-col overflow-hidden"
         style={{ paddingBottom: 'calc(var(--sab) + 12px)' }}
       >
         {/* Header */}

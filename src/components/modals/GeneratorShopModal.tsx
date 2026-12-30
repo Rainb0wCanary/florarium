@@ -152,7 +152,7 @@ export const GeneratorShopModal: React.FC = () => {
     >
       <section
         onClick={(e) => e.stopPropagation()}
-        className="glass-strong animate-sheet-in w-full max-w-[460px] max-h-[82dvh] rounded-t-[32px] flex flex-col overflow-hidden"
+        className="glass-strong animate-sheet-in w-full max-w-[460px] h-[82dvh] rounded-t-[32px] flex flex-col overflow-hidden"
         style={{ paddingBottom: 'calc(var(--sab) + 12px)' }}
       >
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b" style={{ borderColor: 'var(--tray-border)' }}>
