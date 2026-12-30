@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Clock,
   Coins,
   Flame,
   Gem,
+  Layers,
   Lock,
   Sparkles,
+  Star,
   Timer,
   TrendingUp,
+  Trophy,
   Wand2,
   X,
+  Zap,
 } from 'lucide-react';
 import { GeneratorArtwork } from '../../assets/svg/GeneratorArtwork';
 import {
@@ -343,11 +348,35 @@ export const GeneratorShopModal: React.FC = () => {
               const remainingMs = (game.activeBoosters?.[booster.id] ?? 0) - nowMs;
               const isActive = remainingMs > 0;
               const accent =
-                booster.id === 'coins_2x'
+                booster.id === 'coins_2x' || booster.id === 'lucky_coins'
                   ? 'var(--accent-gold)'
-                  : booster.id === 'diamonds_boost'
+                  : booster.id === 'diamonds_boost' || booster.id === 'combo_freeze'
                     ? 'var(--accent-secondary)'
-                    : 'var(--accent-mint)';
+                    : booster.id === 'crit_boost' || booster.id === 'double_spawn'
+                      ? 'var(--accent-mint)'
+                      : 'var(--accent-primary)';
+
+              const icon = (() => {
+                const cls = 'w-5 h-5';
+                switch (booster.id) {
+                  case 'coins_2x':
+                    return <Coins className={cls} style={{ color: accent }} />;
+                  case 'diamonds_boost':
+                    return <Gem className={cls} style={{ color: accent }} />;
+                  case 'crit_boost':
+                    return <Sparkles className={cls} style={{ color: accent }} />;
+                  case 'score_boost':
+                    return <Trophy className={cls} style={{ color: accent }} />;
+                  case 'combo_freeze':
+                    return <Clock className={cls} style={{ color: accent }} />;
+                  case 'double_spawn':
+                    return <Layers className={cls} style={{ color: accent }} />;
+                  case 'tier_surge':
+                    return <Zap className={cls} style={{ color: accent }} />;
+                  case 'lucky_coins':
+                    return <Star className={cls} style={{ color: accent }} />;
+                }
+              })();
 
               return (
                 <div
@@ -368,13 +397,7 @@ export const GeneratorShopModal: React.FC = () => {
                         borderColor: isActive ? accent : 'var(--tray-border)',
                       }}
                     >
-                      {booster.id === 'coins_2x' ? (
-                        <Coins className="w-5 h-5" style={{ color: accent }} />
-                      ) : booster.id === 'diamonds_boost' ? (
-                        <Gem className="w-5 h-5" style={{ color: accent }} />
-                      ) : (
-                        <Sparkles className="w-5 h-5" style={{ color: accent }} />
-                      )}
+                      {icon}
                     </div>
                     <div className="min-w-0">
                       <h4 className="text-[14px] font-extrabold leading-tight">

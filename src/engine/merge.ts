@@ -1,5 +1,9 @@
 import {
   TIMED_BOOSTER_DIAMOND_DROP_CHANCE,
+  TIMED_BOOSTER_LUCKY_COINS_CHANCE,
+  TIMED_BOOSTER_LUCKY_COINS_MULT,
+  TIMED_BOOSTER_TIER_SURGE_CHANCE,
+  TIMED_BOOSTER_TIER_SURGE_MAX_TIER,
   getComboMilestoneDiamonds,
   getDiscoveryDiamonds,
   getEffectiveComboWindowMs,
@@ -88,6 +92,8 @@ export interface BoardInteractionEvent {
   scoreEarned?: number;
   comboCount?: number;
   newBest?: boolean;
+  tierSurged?: boolean;
+  luckyCoins?: boolean;
   discovery?: DiscoveryEvent | null;
 }
 
@@ -111,10 +117,14 @@ export function applyMergeOutcome(
   scoreEarned: number;
   comboCount: number;
   newBest: boolean;
+  tierSurged: boolean;
+  luckyCoins: boolean;
   discovery: DiscoveryEvent | null;
 } {
+  const comboFreezeActive = (baseState.activeBoosters?.combo_freeze ?? 0) > now;
   const comboWindowMs = getEffectiveComboWindowMs(
     baseState.diamondUpgrades?.comboTimeLevel ?? 0,
+    comboFreezeActive,
   );
   const isComboContinued =
     baseState.lastMergeAt > 0 && now - baseState.lastMergeAt <= comboWindowMs;
@@ -123,30 +133,46 @@ export function applyMergeOutcome(
   const coinsBoosterActive = (baseState.activeBoosters?.coins_2x ?? 0) > now;
   const diamondsBoosterActive =
     (baseState.activeBoosters?.diamonds_boost ?? 0) > now;
+  const scoreBoosterActive = (baseState.activeBoosters?.score_boost ?? 0) > now;
+  const tierSurgeActive = (baseState.activeBoosters?.tier_surge ?? 0) > now;
+  const luckyCoinsActive = (baseState.activeBoosters?.lucky_coins ?? 0) > now;
 
-  const coinsEarned = getMergeCoins(
-    newTier,
+  // Tier surge: 20% chance to jump +1 extra tier (capped at tier 14 to prevent endgame exploit)
+  const tierSurged =
+    tierSurgeActive &&
+    newTier < TIMED_BOOSTER_TIER_SURGE_MAX_TIER &&
+    rng() < TIMED_BOOSTER_TIER_SURGE_CHANCE;
+  const finalTier = tierSurged ? newTier + 1 : newTier;
+
+  const baseCoins = getMergeCoins(
+    finalTier,
     comboCount,
     baseState.diamondUpgrades?.coinBoostLevel ?? 0,
     coinsBoosterActive,
   );
-  const scoreEarned = getMergeScore(newTier, comboCount);
+  const luckyCoins =
+    luckyCoinsActive && rng() < TIMED_BOOSTER_LUCKY_COINS_CHANCE;
+  const coinsEarned = luckyCoins
+    ? baseCoins * TIMED_BOOSTER_LUCKY_COINS_MULT
+    : baseCoins;
+
+  const scoreEarned = getMergeScore(finalTier, comboCount, scoreBoosterActive);
   const boosterDiamondDrop =
     diamondsBoosterActive &&
-    newTier >= 3 &&
+    finalTier >= 3 &&
     rng() < TIMED_BOOSTER_DIAMOND_DROP_CHANCE
       ? 1
       : 0;
   const bonusDiamonds =
-    getHighTierMergeDiamonds(newTier) +
-    getComboMilestoneDiamonds(comboCount, newTier) +
+    getHighTierMergeDiamonds(finalTier) +
+    getComboMilestoneDiamonds(comboCount, finalTier) +
     boosterDiamondDrop;
 
   const { id, nextCounter } = allocateItemId(baseState);
   const mergedItem: ItemInstance = {
     id,
     branchId,
-    tier: newTier,
+    tier: finalTier,
     createdAt: now,
   };
 
@@ -177,7 +203,7 @@ export function applyMergeOutcome(
   const { state: finalState, discovery } = registerDiscovery(
     updated,
     branchId,
-    newTier,
+    finalTier,
     targetCellKey,
   );
 
@@ -189,6 +215,8 @@ export function applyMergeOutcome(
     scoreEarned,
     comboCount,
     newBest,
+    tierSurged,
+    luckyCoins,
     discovery,
   };
 }
@@ -254,6 +282,8 @@ export function executeBoardInteraction(
         scoreEarned: outcome.scoreEarned,
         comboCount: outcome.comboCount,
         newBest: outcome.newBest,
+        tierSurged: outcome.tierSurged,
+        luckyCoins: outcome.luckyCoins,
         discovery: outcome.discovery,
       },
     };

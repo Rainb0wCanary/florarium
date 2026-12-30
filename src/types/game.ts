@@ -80,7 +80,15 @@ export type SparkleStyleId =
   | 'sakura_storm'
   | 'aurora_prism';
 
-export type TimedBoosterId = 'coins_2x' | 'diamonds_boost' | 'crit_boost';
+export type TimedBoosterId =
+  | 'coins_2x'
+  | 'diamonds_boost'
+  | 'crit_boost'
+  | 'score_boost'
+  | 'combo_freeze'
+  | 'double_spawn'
+  | 'tier_surge'
+  | 'lucky_coins';
 
 export type ActiveBoosters = Partial<Record<TimedBoosterId, number>>;
 

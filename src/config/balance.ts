@@ -62,6 +62,12 @@ export const DIAMOND_BLESS_UPGRADE_COST = 60;
 export const TIMED_BOOSTER_DURATION_MS = 5 * 60 * 1000;
 export const TIMED_BOOSTER_DIAMOND_DROP_CHANCE = 0.25;
 export const TIMED_BOOSTER_CRIT_BONUS = 0.15;
+export const TIMED_BOOSTER_SCORE_MULT = 1.5;
+export const TIMED_BOOSTER_DOUBLE_SPAWN_CHANCE = 0.3;
+export const TIMED_BOOSTER_TIER_SURGE_CHANCE = 0.2;
+export const TIMED_BOOSTER_TIER_SURGE_MAX_TIER = 14;
+export const TIMED_BOOSTER_LUCKY_COINS_CHANCE = 0.15;
+export const TIMED_BOOSTER_LUCKY_COINS_MULT = 5;
 
 export interface TimedBoosterConfig {
   id: TimedBoosterId;
@@ -85,7 +91,7 @@ export const TIMED_BOOSTERS: readonly TimedBoosterConfig[] = [
     id: 'diamonds_boost',
     title: 'Алмазная роса',
     shortLabel: '+💎 шанс',
-    description: '25% шанс получить +1 💎 за каждое слияние (тир 3+) на 5 минут',
+    description: '25% шанс получить +1 💎 за слияние (тир 3+) на 5 минут',
     diamondCost: 40,
     durationMs: TIMED_BOOSTER_DURATION_MS,
   },
@@ -94,6 +100,46 @@ export const TIMED_BOOSTERS: readonly TimedBoosterConfig[] = [
     title: 'Крит-цветение',
     shortLabel: '+15% крит',
     description: '+15% к шансу крит-спавна всех генераторов на 5 минут',
+    diamondCost: 30,
+    durationMs: TIMED_BOOSTER_DURATION_MS,
+  },
+  {
+    id: 'score_boost',
+    title: 'Звёздный рекорд',
+    shortLabel: '+50% очк.',
+    description: '+50% к очкам на шкале рекорда за каждое слияние на 5 минут',
+    diamondCost: 35,
+    durationMs: TIMED_BOOSTER_DURATION_MS,
+  },
+  {
+    id: 'combo_freeze',
+    title: 'Замедление времени',
+    shortLabel: '×2 комбо',
+    description: 'Удваивает время жизни серии огоньков (×2) на 5 минут',
+    diamondCost: 20,
+    durationMs: TIMED_BOOSTER_DURATION_MS,
+  },
+  {
+    id: 'double_spawn',
+    title: 'Двойной росток',
+    shortLabel: '×2 спавн',
+    description: '30% шанс, что генератор создаст сразу 2 предмета за нажатие',
+    diamondCost: 45,
+    durationMs: TIMED_BOOSTER_DURATION_MS,
+  },
+  {
+    id: 'tier_surge',
+    title: 'Вспышка эволюции',
+    shortLabel: '+1 тир',
+    description: '20% шанс при слиянии перепрыгнуть ещё на +1 тир (до 14-го)',
+    diamondCost: 50,
+    durationMs: TIMED_BOOSTER_DURATION_MS,
+  },
+  {
+    id: 'lucky_coins',
+    title: 'Монетный джекпот',
+    shortLabel: '×5 удача',
+    description: '15% шанс получить ×5 монет за слияние на 5 минут',
     diamondCost: 30,
     durationMs: TIMED_BOOSTER_DURATION_MS,
   },
@@ -140,9 +186,13 @@ export function getComboMultiplier(comboCount: number): number {
   return 1 + bonusSteps * COMBO_STEP_MULTIPLIER;
 }
 
-export function getEffectiveComboWindowMs(comboTimeLevel: number = 0): number {
+export function getEffectiveComboWindowMs(
+  comboTimeLevel: number = 0,
+  comboFreezeActive: boolean = false,
+): number {
   const safeLevel = Math.max(0, Math.min(comboTimeLevel, DIAMOND_COMBO_TIME_COSTS.length));
-  return COMBO_WINDOW_MS + safeLevel * COMBO_TIME_UPGRADE_STEP_MS;
+  const base = COMBO_WINDOW_MS + safeLevel * COMBO_TIME_UPGRADE_STEP_MS;
+  return comboFreezeActive ? base * 2 : base;
 }
 
 export function getDiamondCoinBoostMultiplier(coinBoostLevel: number = 0): number {
@@ -195,9 +245,14 @@ export function getMergeCoins(
   );
 }
 
-export function getMergeScore(newTier: number, comboCount: number): number {
+export function getMergeScore(
+  newTier: number,
+  comboCount: number,
+  scoreBoosterActive: boolean = false,
+): number {
   const comboMult = getComboMultiplier(comboCount);
-  return Math.round(5 * Math.pow(1.55, Math.max(0, newTier - 1)) * comboMult);
+  const scoreMult = scoreBoosterActive ? TIMED_BOOSTER_SCORE_MULT : 1;
+  return Math.round(5 * Math.pow(1.55, Math.max(0, newTier - 1)) * comboMult * scoreMult);
 }
 
 export function getDiscoveryDiamonds(tier: number): number {

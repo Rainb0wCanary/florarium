@@ -1,18 +1,62 @@
 import React, { memo, useEffect, useState } from 'react';
 import {
+  Clock,
   Coins,
   Flame,
   Gem,
+  Layers,
   Settings,
   Sparkles,
+  Star,
   Timer,
   Trophy,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { TIMED_BOOSTERS, getEffectiveComboWindowMs } from '../config/balance';
 import { useGameStore } from '../store/gameStore';
+import type { TimedBoosterId } from '../types/game';
 import { formatCompact, formatCountdown, formatScore } from '../utils/format';
+
+function getBoosterAccent(id: TimedBoosterId): string {
+  switch (id) {
+    case 'coins_2x':
+    case 'lucky_coins':
+      return 'var(--accent-gold)';
+    case 'diamonds_boost':
+    case 'combo_freeze':
+      return 'var(--accent-secondary)';
+    case 'crit_boost':
+    case 'double_spawn':
+      return 'var(--accent-mint)';
+    case 'score_boost':
+    case 'tier_surge':
+      return 'var(--accent-primary)';
+  }
+}
+
+function renderBoosterIcon(id: TimedBoosterId, color: string) {
+  const cls = 'w-3 h-3 shrink-0';
+  switch (id) {
+    case 'coins_2x':
+      return <Coins className={cls} style={{ color }} />;
+    case 'diamonds_boost':
+      return <Gem className={cls} style={{ color }} />;
+    case 'crit_boost':
+      return <Sparkles className={cls} style={{ color }} />;
+    case 'score_boost':
+      return <Trophy className={cls} style={{ color }} />;
+    case 'combo_freeze':
+      return <Clock className={cls} style={{ color }} />;
+    case 'double_spawn':
+      return <Layers className={cls} style={{ color }} />;
+    case 'tier_surge':
+      return <Zap className={cls} style={{ color }} />;
+    case 'lucky_coins':
+      return <Star className={cls} style={{ color }} />;
+  }
+}
 
 export const TopHud: React.FC = memo(() => {
   const coins = useGameStore((s) => s.game.coins);
@@ -30,9 +74,10 @@ export const TopHud: React.FC = memo(() => {
   const setActiveModal = useGameStore((s) => s.setActiveModal);
   const openDiamondShop = useGameStore((s) => s.openDiamondShop);
 
-  const comboWindowMs = getEffectiveComboWindowMs(comboTimeLevel);
-  const [comboVisible, setComboVisible] = useState(false);
   const [boosterNow, setBoosterNow] = useState(() => Date.now());
+  const comboFreezeActive = (activeBoosters?.combo_freeze ?? 0) > boosterNow;
+  const comboWindowMs = getEffectiveComboWindowMs(comboTimeLevel, comboFreezeActive);
+  const [comboVisible, setComboVisible] = useState(false);
 
   const hasAnyActiveBooster = TIMED_BOOSTERS.some(
     (b) => (activeBoosters?.[b.id] ?? 0) > boosterNow,
@@ -233,34 +278,23 @@ export const TopHud: React.FC = memo(() => {
         </div>
       </div>
 
-      {/* Row 3: Active timed boosters live countdown pills (renders only when active) */}
+      {/* Row 3: Active timed boosters live countdown strip (single slim row, renders only when active) */}
       {hasAnyActiveBooster && (
-        <div className="flex items-center justify-center gap-1.5 mt-1.5 flex-wrap">
+        <div className="h-scroll flex items-center gap-1.5 mt-1.5 py-0.5">
           {TIMED_BOOSTERS.map((b) => {
             const remaining = (activeBoosters?.[b.id] ?? 0) - boosterNow;
             if (remaining <= 0) return null;
-            const accent =
-              b.id === 'coins_2x'
-                ? 'var(--accent-gold)'
-                : b.id === 'diamonds_boost'
-                  ? 'var(--accent-secondary)'
-                  : 'var(--accent-mint)';
+            const accent = getBoosterAccent(b.id);
             return (
               <button
                 key={b.id}
                 type="button"
                 onClick={openDiamondShop}
-                className="glass-panel press-scale flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold tabular-nums leading-none"
+                className="glass-panel press-scale shrink-0 flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold tabular-nums leading-none whitespace-nowrap"
                 style={{ borderColor: accent }}
                 aria-label={`${b.title}: осталось ${formatCountdown(remaining)}`}
               >
-                {b.id === 'coins_2x' ? (
-                  <Coins className="w-3 h-3 shrink-0" style={{ color: accent }} />
-                ) : b.id === 'diamonds_boost' ? (
-                  <Gem className="w-3 h-3 shrink-0" style={{ color: accent }} />
-                ) : (
-                  <Sparkles className="w-3 h-3 shrink-0" style={{ color: accent }} />
-                )}
+                {renderBoosterIcon(b.id, accent)}
                 <span style={{ color: 'var(--text-primary)' }}>{b.shortLabel}</span>
                 <span className="flex items-center gap-0.5" style={{ color: accent }}>
                   <Timer className="w-2.5 h-2.5 shrink-0" />

@@ -5,6 +5,7 @@ import {
   GENERATOR_PURCHASE_BONUS_DIAMONDS,
   MIN_TIER_LEVELS,
   TIMED_BOOSTER_CRIT_BONUS,
+  TIMED_BOOSTER_DOUBLE_SPAWN_CHANCE,
   getCritChanceForLevel,
   getCritUpgradeCost,
   getDiamondCritBonus,
@@ -146,8 +147,7 @@ export function activateGenerator(
     return a.localeCompare(b);
   });
 
-  // Spawn exactly 1 item in the closest empty unlocked cell to the generator
-  const targetCell = orderedCells[0];
+  // Spawn 1 item in the closest empty unlocked cell (or 2 items when double_spawn procs)
   const critBoosterBonus =
     (state.activeBoosters?.crit_boost ?? 0) > now ? TIMED_BOOSTER_CRIT_BONUS : 0;
   const critChance = Math.min(
@@ -158,45 +158,58 @@ export function activateGenerator(
   );
   const minTier = getMinTierForLevel(gen.minTierLevel);
 
-  const isCrit = rng() < critChance;
-  const tier = isCrit ? minTier + 1 : minTier;
-  const { id, nextCounter } = allocateItemId(state);
-  const item: ItemInstance = {
-    id,
-    branchId: gen.branchId,
-    tier,
-    createdAt: now,
-  };
+  const doubleSpawnActive = (state.activeBoosters?.double_spawn ?? 0) > now;
+  const spawnCount =
+    doubleSpawnActive &&
+    orderedCells.length >= 2 &&
+    rng() < TIMED_BOOSTER_DOUBLE_SPAWN_CHANCE
+      ? 2
+      : 1;
 
-  const withItem: GameState = {
-    ...state,
-    items: {
-      ...state.items,
-      [targetCell]: item,
-    },
-    nextIdCounter: nextCounter,
-  };
+  let workingState = state;
+  const spawned: SpawnedEntry[] = [];
 
-  const { state: nextState, discovery } = registerDiscovery(
-    withItem,
-    gen.branchId,
-    tier,
-    targetCell,
-  );
+  for (let i = 0; i < spawnCount; i++) {
+    const targetCell = orderedCells[i];
+    const isCrit = rng() < critChance;
+    const tier = isCrit ? minTier + 1 : minTier;
+    const { id, nextCounter } = allocateItemId(workingState);
+    const item: ItemInstance = {
+      id,
+      branchId: gen.branchId,
+      tier,
+      createdAt: now,
+    };
 
-  const spawned: SpawnedEntry[] = [
-    {
+    const withItem: GameState = {
+      ...workingState,
+      items: {
+        ...workingState.items,
+        [targetCell]: item,
+      },
+      nextIdCounter: nextCounter,
+    };
+
+    const { state: nextState, discovery } = registerDiscovery(
+      withItem,
+      gen.branchId,
+      tier,
+      targetCell,
+    );
+    workingState = nextState;
+
+    spawned.push({
       cellKey: targetCell,
       item,
       isCrit,
       distance: getCellDistance(gen.cellKey, targetCell),
       discovery,
-    },
-  ];
+    });
+  }
 
   return {
     ok: true,
-    state: nextState,
+    state: workingState,
     event: {
       generatorId: gen.id,
       branchId: gen.branchId,

@@ -6,6 +6,7 @@ import {
   INITIAL_POCKET_SLOTS,
   MAX_GRID_COLS,
   SAVE_VERSION,
+  TIMED_BOOSTERS,
   TIMED_BOOSTER_DURATION_MS,
 } from '../config/balance';
 import { getBranchByIndex } from '../config/branches';
@@ -29,11 +30,9 @@ const MAX_CLAIMED_ACHIEVEMENTS = 500;
 const VALID_THEME_IDS = new Set<string>(THEMES.map((t) => t.id));
 const VALID_FRAME_IDS = new Set<string>(FRAME_STYLES.map((f) => f.id));
 const VALID_SPARKLE_IDS = new Set<string>(SPARKLE_STYLES.map((s) => s.id));
-const VALID_BOOSTER_IDS: readonly TimedBoosterId[] = [
-  'coins_2x',
-  'diamonds_boost',
-  'crit_boost',
-];
+const VALID_BOOSTER_IDS: readonly TimedBoosterId[] = TIMED_BOOSTERS.map(
+  (b) => b.id,
+);
 
 export function createInitialState(): GameState {
   return {

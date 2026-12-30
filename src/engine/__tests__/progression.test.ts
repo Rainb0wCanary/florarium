@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { GameState } from '../../types/game';
 import { ACHIEVEMENTS } from '../../config/achievements';
 import {
   DIAMOND_COIN_CHEST_COST,
@@ -6,12 +7,16 @@ import {
   DIAMOND_HIGH_SPAWN_MAX_TIER,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
+  TIMED_BOOSTERS,
   TIMED_BOOSTER_DURATION_MS,
+  TIMED_BOOSTER_LUCKY_COINS_MULT,
+  TIMED_BOOSTER_TIER_SURGE_MAX_TIER,
   getCoinChestReward,
   getDiamondBlessUpgradeCost,
   getDiamondExchangeCost,
   getDiscoveryDiamonds,
   getMergeCoins,
+  getMergeScore,
 } from '../../config/balance';
 import { getItemDisplayName, getRankInfo } from '../../config/branches';
 import { FRAME_STYLES, SPARKLE_STYLES, THEMES } from '../../config/themes';
@@ -28,6 +33,7 @@ import {
   buyTimedBooster,
   isBoosterActive,
 } from '../diamondShop';
+import { activateGenerator } from '../generator';
 import { applyMergeOutcome } from '../merge';
 import {
   moveBoardItemToPocket,
@@ -415,5 +421,47 @@ describe('achievements, pockets, and save serialization', () => {
     expect((migrated!.activeBoosters?.coins_2x ?? 0) - Date.now()).toBeLessThanOrEqual(
       TIMED_BOOSTER_DURATION_MS + 1000,
     );
+
+    // All 8 boosters can be active simultaneously; verify score_boost, tier_surge (capped at 14), lucky_coins, and double_spawn
+    let allActive: GameState = {
+      ...createInitialState(),
+      diamonds: 1000,
+      generators: [
+        { id: 'gen_sakura', branchId: 'sakura', cellKey: '0,3', critLevel: 0, minTierLevel: 0 },
+      ],
+      pendingGeneratorBranchId: null,
+    };
+    for (const cfg of TIMED_BOOSTERS) {
+      const r = buyTimedBooster(allActive, cfg.id, t0);
+      expect(r.ok).toBe(true);
+      allActive = r.state;
+    }
+
+    // tier_surge procs (+1 extra tier -> 6) and lucky_coins procs (x5) + coins_2x (x2) + score_boost (x1.5)
+    const turboMerge = applyMergeOutcome(allActive, 'sakura', 5, '0,4', t0 + 1000, () => 0.05);
+    expect(turboMerge.tierSurged).toBe(true);
+    expect(turboMerge.mergedItem.tier).toBe(6);
+    expect(turboMerge.luckyCoins).toBe(true);
+    expect(turboMerge.coinsEarned).toBe(
+      getMergeCoins(6, 1, 0, true) * TIMED_BOOSTER_LUCKY_COINS_MULT,
+    );
+    expect(turboMerge.scoreEarned).toBe(getMergeScore(6, 1, true));
+
+    // tier_surge never exceeds TIMED_BOOSTER_TIER_SURGE_MAX_TIER (14)
+    const cappedMerge = applyMergeOutcome(
+      allActive,
+      'sakura',
+      TIMED_BOOSTER_TIER_SURGE_MAX_TIER,
+      '0,5',
+      t0 + 2000,
+      () => 0.01,
+    );
+    expect(cappedMerge.tierSurged).toBe(false);
+    expect(cappedMerge.mergedItem.tier).toBe(TIMED_BOOSTER_TIER_SURGE_MAX_TIER);
+
+    // double_spawn spawns 2 items in 1 tap when rng < 0.30
+    const spawnRes = activateGenerator(allActive, 'gen_sakura', () => 0.1, t0 + 3000);
+    expect(spawnRes.ok).toBe(true);
+    expect(spawnRes.event?.spawned).toHaveLength(2);
   });
 });
